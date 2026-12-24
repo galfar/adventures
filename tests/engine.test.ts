@@ -356,6 +356,19 @@ test('losing a fight ends the game, unless the author gave it a target', () => {
   assert.equal(merciful.view().status, 'playing');
 });
 
+test('a "go to page" in the effects of a lost fight also saves the hero', () => {
+  const pages = fightPages();
+  pages[0]!.combat!.enemy = { name: 'Dragon', hp: 99, attack: 50, defense: 0 };
+  pages[0]!.combat!.onLose = { effects: [{ type: 'takeItem', item: 'key' }, { type: 'goto', page: 'out' }] };
+  const game = new Game(miniStory(pages));
+  game.start({}, 1);
+  assert.equal(fightToTheEnd(game), 'lose');
+  game.finishCombat();
+  assert.equal(game.state.pageId, 'out');
+  assert.equal(game.state.stats.hp, 1);
+  assert.equal(game.view().status, 'playing');
+});
+
 test('fleeing leaves the fight and applies its price', () => {
   const game = new Game(miniStory(fightPages()));
   game.start({}, 1);
@@ -429,6 +442,24 @@ test('a saved game continues exactly where it stopped, including the dice', () =
 
   const other = new Game(loadSample('ztracena-stanice'));
   assert.equal(other.restore(saved), false, 'a save from another story is refused');
+});
+
+test('a counter added to the story after the save begins at its start value', () => {
+  const pages: Page[] = [
+    {
+      id: 'a',
+      text: '',
+      extraTexts: [{ when: { type: 'compare', left: { counter: 'luck' }, op: '=', right: 5 }, text: 'Lucky' }],
+      actions: [{ id: 'more', label: 'More', effects: [{ type: 'changeCounter', counter: 'luck', by: 1 }] }],
+    },
+  ];
+  const before = new Game(miniStory(pages));
+  before.start({}, 1);
+  const after = new Game(miniStory(pages, { counters: [{ id: 'gold', name: 'Gold', start: 3 }, { id: 'luck', name: 'Luck', start: 5 }] }));
+  assert.equal(after.restore(JSON.parse(JSON.stringify(before.state)) as GameState), true);
+  assert.deepEqual(after.view().texts, ['', 'Lucky']);
+  after.act('more');
+  assert.equal(after.state.counters.luck, 6);
 });
 
 test('random play-throughs of the samples never crash or get stuck', () => {

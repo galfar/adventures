@@ -55,6 +55,7 @@ export class Workspace implements EditorContext {
   readonly projectId: string;
   selected: PageId | undefined;
   problems: Problem[] = [];
+  closed = false;
 
   private readonly root: HTMLElement;
   private readonly record: ProjectRecord;
@@ -211,6 +212,7 @@ export class Workspace implements EditorContext {
     void this.lock.lost.then(() => {
       // Another tab took over: stop saving so the two cannot overwrite each other.
       this.stopped = true;
+      this.closeDialogs();
       this.root.replaceChildren(h('main', { class: 'home' }, h('h1', null, this.t('lockLost')), h('a', { class: 'action', href: '#/' }, this.t('home'))));
     });
   }
@@ -218,10 +220,17 @@ export class Workspace implements EditorContext {
   /** Stops the editor and writes pending changes. */
   async dispose(): Promise<void> {
     for (const cleanup of this.cleanups) cleanup();
+    this.closeDialogs();
     await this.flush();
     this.stopped = true;
     this.lock.release();
     for (const url of this.assets.values()) URL.revokeObjectURL(url);
+  }
+
+  /** A dialog left open would cover the next screen and edit a project that no longer saves. */
+  private closeDialogs(): void {
+    this.closed = true;
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
   }
 
   // ---- EditorContext --------------------------------------------------------------
@@ -239,6 +248,8 @@ export class Workspace implements EditorContext {
   }
 
   select(pageId: PageId | undefined, options: { focus?: string; reveal?: boolean } = {}): void {
+    // A dialog that closes with the project still reports back; the address is not ours any more.
+    if (this.closed) return;
     this.selected = findPage(this.story, pageId)?.id;
     this.syncAddress();
     this.map.render();
@@ -350,6 +361,9 @@ export class Workspace implements EditorContext {
     const file = imageFrom(data);
     const pageId = this.selected;
     if (!file || !pageId) return;
+    // Word processors copy text together with a picture of it; in a text field the text is meant.
+    const inField = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+    if (event.type === 'paste' && inField && data?.getData('text/plain').trim()) return;
     event.preventDefault();
     const path = await this.importImage(file);
     if (!path) return;

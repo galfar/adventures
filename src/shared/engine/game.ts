@@ -146,6 +146,8 @@ export class Game {
     }
     // A page that was deleted from the story since the save: stay where the hero is.
     if (saved.moveTo !== undefined && !this.index.pages.has(saved.moveTo)) delete saved.moveTo;
+    // Counters added to the story since the save begin at their start value.
+    for (const def of this.story.counters) saved.counters[def.id] ??= def.start;
     this.state = saved;
     return true;
   }
@@ -211,7 +213,10 @@ export class Game {
     } else {
       // A lost fight that leads somewhere is survived with the last hit point.
       if (def.onLose?.target !== undefined) this.state.stats.hp = 1;
-      this.leaveTo(this.runEffects(def.onLose?.effects) ?? def.onLose?.target);
+      const target = this.runEffects(def.onLose?.effects) ?? def.onLose?.target;
+      // The same when only a "go to page" among the effects leads on.
+      if (def.onLose?.target === undefined && target !== undefined) this.state.stats.hp = Math.max(1, this.state.stats.hp);
+      this.leaveTo(target);
     }
     this.record();
     return true;

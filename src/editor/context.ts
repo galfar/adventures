@@ -18,6 +18,8 @@ export interface EditorContext {
   /** The page open in the page panel. */
   readonly selected: PageId | undefined;
   readonly problems: Problem[];
+  /** True once the author left the project: nothing may open or be edited any more. */
+  readonly closed: boolean;
 
   /** The only way to edit: modify the copy you are given. Undo, saving and redrawing follow. */
   change(mutate: (doc: EditorDoc) => void, options?: ChangeOptions): void;

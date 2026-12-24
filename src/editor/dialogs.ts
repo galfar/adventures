@@ -162,6 +162,7 @@ export function openTrash(ctx: EditorContext): void {
 export async function openVersions(ctx: EditorContext): Promise<void> {
   const { t } = ctx;
   const snapshots = (await listSnapshots(ctx.projectId)).reverse();
+  if (ctx.closed) return;
   openDialog('dialog', (dialog) => [
     h('h2', null, `🕘 ${t('versions')}`),
     h('p', { class: 'field-note' }, snapshots.length === 0 ? t('versionsNone') : t('versionsIntro')),
@@ -235,6 +236,7 @@ export async function openPreview(ctx: EditorContext): Promise<void> {
   const { t } = ctx;
   // The player reads the project from storage, so pending changes must be written first.
   await ctx.flush();
+  if (ctx.closed) return;
   const frame = h('iframe', { class: 'preview-frame', title: t('play') });
   const load = (fromPage?: PageId) => {
     const query = new URLSearchParams({ preview: ctx.projectId, v: String(Date.now()) });

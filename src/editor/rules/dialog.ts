@@ -207,6 +207,8 @@ export async function openRules(ctx: EditorContext, target: RuleTarget): Promise
   const rule = target.read(ctx.doc);
   if (!rule) return;
   const [B, messages] = await Promise.all([import('blockly/core'), ctx.language === 'cs' ? import('blockly/msg/cs') : import('blockly/msg/en')]);
+  // Loading takes a moment the first time; the author may have left the project meanwhile.
+  if (ctx.closed) return;
   B.setLocale(messages as unknown as Record<string, string>);
 
   if (!host) {
@@ -261,6 +263,10 @@ export async function openRules(ctx: EditorContext, target: RuleTarget): Promise
       onclick: () => {
         const clip = readClipboard();
         if (!clip || !canPasteRules(clip.rule, target.kind)) return;
+        // The pasted rules may name things this story does not have. They must be in the lists
+        // (as "deleted"), or Blockly would quietly pick the first thing of the list instead.
+        listed = combineRules(listed, clip.rule, target.kind);
+        setLists(buildLists(ctx, listed));
         B.serialization.workspaces.load(ruleToWorkspace(combineRules(current(), clip.rule, target.kind), target.kind), workspace);
         // What the blocks now say (the same rules, tidied up by the blocks).
         const next = current();
@@ -272,6 +278,8 @@ export async function openRules(ctx: EditorContext, target: RuleTarget): Promise
     '📥',
     h('span', null, t('pasteRules')),
   );
+  /** Everything this rule has held so far, for the drop-down lists. */
+  let listed = rule;
   const updatePaste = () => {
     const clip = readClipboard();
     const fits = !!clip && canPasteRules(clip.rule, target.kind);

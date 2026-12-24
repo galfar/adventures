@@ -1,4 +1,4 @@
-import { listAssets, listProjects, removeProject, saveAsset, saveProject, type ProjectRecord } from '../shared/db.ts';
+import { getProject, listAssets, listProjects, removeProject, saveAsset, saveProject, updateProject, type ProjectRecord } from '../shared/db.ts';
 import { confirmDialog, h } from '../shared/dom.ts';
 import type { Story } from '../shared/format/types.ts';
 import { normalizeStory } from '../shared/format/validate.ts';
@@ -51,7 +51,7 @@ export async function showHome(root: HTMLElement, t: Translate, language: string
   const titleOf = (project: ProjectRecord) => project.doc.story.title || t('untitled');
   const when = (time: number) => new Date(time).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
   const update = async (project: ProjectRecord, changes: Partial<ProjectRecord>) => {
-    await saveProject({ ...project, ...changes });
+    await updateProject(project.id, changes);
     refresh();
   };
   const error = h('p', { class: 'field-error', role: 'alert' });
@@ -89,8 +89,10 @@ export async function showHome(root: HTMLElement, t: Translate, language: string
           {
             class: 'action',
             onclick: async () => {
-              const copy = newRecord(copyStory(project.doc.story, t('copyOf', { title: titleOf(project) })));
-              copy.doc.trash = structuredClone(project.doc.trash);
+              // The list may be older than the project (edited in another tab): copy what is stored now.
+              const latest = (await getProject(project.id)) ?? project;
+              const copy = newRecord(copyStory(latest.doc.story, t('copyOf', { title: titleOf(latest) })));
+              copy.doc.trash = structuredClone(latest.doc.trash);
               for (const asset of await listAssets(project.id)) await saveAsset(copy.id, asset.path, asset.blob);
               await saveProject(copy);
               refresh();

@@ -98,6 +98,20 @@ export function saveProject(record: ProjectRecord): Promise<void> {
   });
 }
 
+/**
+ * Changes a few fields of the project as it is stored now. Another tab may have saved a
+ * newer story since this one read the project, so an older copy must never be written back.
+ */
+export function updateProject(id: string, changes: Partial<Omit<ProjectRecord, 'id'>>): Promise<void> {
+  return run(['projects'], 'readwrite', (tx) => {
+    const store = tx.objectStore('projects');
+    const request = store.get(id) as IDBRequest<ProjectRecord | undefined>;
+    request.onsuccess = () => {
+      if (request.result) store.put({ ...request.result, ...changes });
+    };
+  });
+}
+
 /** Deletes a project for good, with its pictures and snapshots. This cannot be undone. */
 export function removeProject(id: string): Promise<void> {
   return run(['projects', 'assets', 'snapshots'], 'readwrite', (tx) => {

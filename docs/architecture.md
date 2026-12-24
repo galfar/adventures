@@ -184,8 +184,8 @@ and the engine applies the author's outcome:
 
 - **Win**: `onWin` effects run. With a target the hero moves there; without one the page's
   normal actions appear. A won fight does not repeat when the page is visited again.
-- **Lose**: with an `onLose` target the hero survives with 1 hit point and moves there.
-  Without one the game is over.
+- **Lose**: with an `onLose` target, or a "go to page" among its effects, the hero survives
+  with 1 hit point and moves there. Without either the game is over.
 - **Flee**: only if the author defined it. The fight starts again on the next visit.
 
 The numbers are constants in [src/shared/engine/rules.ts](../src/shared/engine/rules.ts) and
@@ -251,7 +251,8 @@ There is no partial updating to get out of sync. Stories are small enough for th
 One saved game per story in `localStorage` under `adventures.save.<story id>`, written after
 every command, including the middle of a fight. Reloading the page, closing the tab, or pressing
 Back loses nothing: the title page offers "Continue". If storage is unavailable (private
-browsing), the game still plays and only continuing later is lost.
+browsing), the game still plays and only continuing later is lost. Counters added to the story
+after the save begin at their start value.
 
 ### Language
 
@@ -375,6 +376,7 @@ The rest of this section describes the design; where the built part differs, it 
   editor, Copy and Paste carry whole rules from one place to another: pasting adds to what is
   there (conditions must both hold, effects run one after the other), only the parts that
   fit, and as one undo step. Copied rules are kept in the browser, so they survive a reload.
+  Pasted rules that name something this story does not have show it as "deleted".
 - **Other tabs**: tables for items, counters, the hero and professions, and story settings
   (title, author, language, visual style with preview).
 - On a phone the map and the page panel become two screens instead of two columns.
@@ -452,7 +454,9 @@ How it is built:
 - **Reload and Back**: the address holds the open project and page (`#/project/…/page/…`), so a
   reload or a mistaken Back returns to the same place.
 - **Two tabs**: a lock stops two tabs from editing the same project at once; the second one
-  offers to take over.
+  offers to take over. The home screen changes only the fields it means to (such as "deleted")
+  of the project as stored at that moment, so an old list cannot overwrite newer work.
+- **Leaving a project** closes its open dialogs, so nothing can be edited that would not be saved.
 - **Storage loss**: the editor asks the browser for persistent storage and regularly reminds the
   author to download a backup ZIP, because browser storage can be cleared by the user or the
   school's device policy. This is the one risk a web editor cannot fully remove.

@@ -317,14 +317,14 @@ export function openHero(ctx: EditorContext): void {
               'div',
               { class: 'checks' },
               itemOptions.map((option) =>
-                checkbox(option.label, offered.includes(option.value), (on) =>
+                checkbox(option.label, offered.includes(option.value), (on) => {
                   edit((k) => {
                     const from = (k.choose?.from ?? []).filter((id) => id !== option.value);
                     if (on) from.push(option.value);
                     k.choose = { count: k.choose?.count || 1, from };
-                    redraw();
-                  }, { quiet: true }),
-                ),
+                  }, { quiet: true });
+                  redraw();
+                }),
               ),
             ),
           ),
