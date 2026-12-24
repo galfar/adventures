@@ -1,4 +1,4 @@
-import type { Condition, Effect, Page, PageId, StartingKit, Story, Value } from './types.ts';
+import type { Condition, Effect, ItemId, Outcome, Page, PageId, StartingKit, Story, Value } from './types.ts';
 import { FORMAT_VERSION } from './types.ts';
 
 /**
@@ -21,13 +21,28 @@ export interface Problem {
     | 'unreachablePage'
     | 'deadEnd';
   pageId?: PageId;
+  /** Set when the problem is in what an item does when used. */
+  itemId?: ItemId;
   /** The id that is duplicated or not found. */
   ref?: string;
 }
 
+/** A list from the file without entries that are not objects; an empty list when it is missing. */
+function objects<T>(list: T[] | undefined): T[] {
+  return Array.isArray(list) ? list.filter((entry) => typeof entry === 'object' && entry !== null) : [];
+}
+
+/** The three fighting numbers, with a default for each one that is missing or not a number. */
+function repairStats(raw: unknown, defaults: { hp: number; attack: number; defense: number }): typeof defaults {
+  const stats = (typeof raw === 'object' && raw !== null ? raw : {}) as typeof defaults;
+  for (const key of ['hp', 'attack', 'defense'] as const) if (!Number.isFinite(stats[key])) stats[key] = defaults[key];
+  return stats;
+}
+
 /**
- * Turns parsed JSON into a Story with all optional lists present, so the engine never
- * has to check for missing arrays. Throws only when the data is not a story at all.
+ * Turns parsed JSON into a Story with all required parts present, so that neither the
+ * engine nor the editor has to check for them (files may be written by hand).
+ * Throws only when the data is not a story at all.
  */
 export function normalizeStory(raw: unknown): Story {
   if (typeof raw !== 'object' || raw === null || !Array.isArray((raw as Story).pages)) {
@@ -40,15 +55,41 @@ export function normalizeStory(raw: unknown): Story {
   story.format ??= FORMAT_VERSION;
   story.id ??= 'story';
   story.title ??= '';
-  story.language ??= 'en';
-  story.hero ??= { stats: { hp: 20, attack: 2, defense: 2 } };
-  story.professions ??= [];
-  story.items ??= [];
-  story.counters ??= [];
-  for (const page of story.pages) {
-    page.text ??= '';
-    page.actions ??= [];
+  if (typeof story.language !== 'string') story.language = 'en';
+  const heroStats = { hp: 20, attack: 2, defense: 2 };
+  story.hero ??= { stats: heroStats };
+  story.hero.stats = repairStats(story.hero.stats, heroStats);
+  story.professions = objects(story.professions);
+  for (const profession of story.professions) {
+    profession.name ??= '';
+    profession.stats = repairStats(profession.stats, story.hero.stats);
   }
+  story.items = objects(story.items);
+  for (const item of story.items) {
+    item.name ??= '';
+    if (item.use) item.use.effects ??= [];
+  }
+  story.counters = objects(story.counters);
+  for (const counter of story.counters) {
+    counter.name ??= '';
+    if (!Number.isFinite(counter.start)) counter.start = 0;
+  }
+  story.pages = objects(story.pages);
+  story.pages.forEach((page, index) => {
+    page.id ??= `page_${index + 1}`;
+    page.text ??= '';
+    page.actions = objects(page.actions);
+    page.actions.forEach((action, n) => {
+      action.id ??= `${page.id}_choice_${n + 1}`;
+      action.label ??= '';
+    });
+    for (const extra of page.extraTexts ?? []) extra.text ??= '';
+    if (page.combat) {
+      const enemy = (page.combat.enemy ??= { name: '', hp: 8, attack: 2, defense: 1 });
+      enemy.name ??= '';
+      repairStats(enemy, { hp: 8, attack: 2, defense: 1 });
+    }
+  });
   story.startPage ??= story.pages[0]?.id ?? '';
   return story;
 }
@@ -73,8 +114,12 @@ export function forEachCondition(cond: Condition | undefined, visit: (cond: Cond
   else if (cond.type === 'not') forEachCondition(cond.cond, visit);
 }
 
-/** All effect lists and conditions of one page, with the pages they can lead to. */
-function pageParts(page: Page): { effects: Effect[]; conditions: Condition[]; targets: PageId[] } {
+/**
+ * All effect lists and conditions of one page, with the pages they can lead to.
+ * `waysOn` counts the ways on for a hero who won the page's fight (if it has one):
+ * losing or running away does not help that hero.
+ */
+function pageParts(page: Page): { effects: Effect[]; conditions: Condition[]; targets: PageId[]; waysOn: number } {
   const effects: Effect[] = [];
   const conditions: Condition[] = [];
   const targets: PageId[] = [];
@@ -93,13 +138,15 @@ function pageParts(page: Page): { effects: Effect[]; conditions: Condition[]; ta
     if (action.target !== undefined) targets.push(action.target);
     addEffects(action.effects);
   }
-  if (page.combat) {
-    for (const outcome of [page.combat.onWin, page.combat.onLose, page.combat.flee]) {
-      if (outcome?.target !== undefined) targets.push(outcome.target);
-      addEffects(outcome?.effects);
-    }
-  }
-  return { effects, conditions, targets };
+  const addOutcome = (outcome: Outcome | undefined) => {
+    if (outcome?.target !== undefined) targets.push(outcome.target);
+    addEffects(outcome?.effects);
+  };
+  addOutcome(page.combat?.onWin);
+  const waysOn = targets.length;
+  addOutcome(page.combat?.onLose);
+  addOutcome(page.combat?.flee);
+  return { effects, conditions, targets, waysOn };
 }
 
 /** Checks a normalized story and returns everything that looks wrong. */
@@ -128,47 +175,50 @@ export function validateStory(story: Story): Problem[] {
     problems.push({ level: 'error', code: 'missingStartPage', ref: story.startPage });
   }
 
-  const checkItem = (id: string, pageId?: PageId) => {
-    if (!itemIds.has(id)) problems.push({ level: 'warning', code: 'unknownItem', ref: id, pageId });
+  /** Where a problem is: on a page, in an item, or (neither) in what the hero starts with. */
+  type Place = { pageId?: PageId; itemId?: ItemId };
+  const checkItem = (id: string, place: Place) => {
+    if (!itemIds.has(id)) problems.push({ level: 'warning', code: 'unknownItem', ref: id, ...place });
   };
-  const checkCounter = (id: string, pageId?: PageId) => {
-    if (!counterIds.has(id)) problems.push({ level: 'warning', code: 'unknownCounter', ref: id, pageId });
+  const checkCounter = (id: string, place: Place) => {
+    if (!counterIds.has(id)) problems.push({ level: 'warning', code: 'unknownCounter', ref: id, ...place });
   };
-  const checkValue = (value: Value, pageId?: PageId) => {
+  const checkPage = (id: string, place: Place) => {
+    if (!pageIds.has(id)) problems.push({ level: 'warning', code: 'unknownPage', ref: id, ...place });
+  };
+  const checkValue = (value: Value, place: Place) => {
     if (typeof value === 'number') return;
-    if ('counter' in value) checkCounter(value.counter, pageId);
-    if ('itemCount' in value) checkItem(value.itemCount, pageId);
+    if ('counter' in value) checkCounter(value.counter, place);
+    if ('itemCount' in value) checkItem(value.itemCount, place);
   };
-  const checkEffects = (effects: Effect[], pageId?: PageId) => {
+  const checkEffects = (effects: Effect[], place: Place) => {
     for (const effect of effects) {
-      if (effect.type === 'giveItem' || effect.type === 'takeItem') checkItem(effect.item, pageId);
-      if (effect.type === 'changeCounter' || effect.type === 'setCounter') checkCounter(effect.counter, pageId);
+      if (effect.type === 'giveItem' || effect.type === 'takeItem') checkItem(effect.item, place);
+      if (effect.type === 'changeCounter' || effect.type === 'setCounter') checkCounter(effect.counter, place);
     }
   };
-  const checkConditions = (conditions: Condition[], pageId?: PageId) => {
+  const checkConditions = (conditions: Condition[], place: Place) => {
     for (const root of conditions) {
       forEachCondition(root, (cond) => {
-        if (cond.type === 'hasItem') checkItem(cond.item, pageId);
+        if (cond.type === 'hasItem') checkItem(cond.item, place);
         if (cond.type === 'compare') {
-          checkValue(cond.left, pageId);
-          checkValue(cond.right, pageId);
+          checkValue(cond.left, place);
+          checkValue(cond.right, place);
         }
-        if ((cond.type === 'visited' || cond.type === 'won') && !pageIds.has(cond.page)) {
-          problems.push({ level: 'warning', code: 'unknownPage', ref: cond.page, pageId });
-        }
+        if (cond.type === 'visited' || cond.type === 'won') checkPage(cond.page, place);
         if (cond.type === 'did' && !actionIds.has(cond.action)) {
-          problems.push({ level: 'warning', code: 'unknownAction', ref: cond.action, pageId });
+          problems.push({ level: 'warning', code: 'unknownAction', ref: cond.action, ...place });
         }
         if (cond.type === 'profession' && !professionIds.has(cond.profession)) {
-          problems.push({ level: 'warning', code: 'unknownProfession', ref: cond.profession, pageId });
+          problems.push({ level: 'warning', code: 'unknownProfession', ref: cond.profession, ...place });
         }
       });
     }
   };
 
   const checkKit = (kit: StartingKit) => {
-    for (const grant of kit.items ?? []) checkItem(grant.item);
-    for (const id of kit.choose?.from ?? []) checkItem(id);
+    for (const grant of kit.items ?? []) checkItem(grant.item, {});
+    for (const id of kit.choose?.from ?? []) checkItem(id, {});
     if (kit.choose && kit.choose.count > kit.choose.from.length) {
       problems.push({ level: 'warning', code: 'chooseTooMany' });
     }
@@ -176,10 +226,20 @@ export function validateStory(story: Story): Problem[] {
   if (story.professions.length === 0) checkKit(story.hero);
   story.professions.forEach(checkKit);
 
+  // An item can be used on any page, so the pages it leads to count as reachable.
+  const itemTargets: PageId[] = [];
   for (const item of story.items) {
+    const place = { itemId: item.id };
     const effects: Effect[] = [];
-    forEachEffect(item.use?.effects, (effect) => effects.push(effect));
-    checkEffects(effects);
+    forEachEffect(item.use?.effects, (effect) => {
+      effects.push(effect);
+      if (effect.type === 'if') checkConditions([effect.when], place);
+      if (effect.type === 'goto') {
+        itemTargets.push(effect.page);
+        checkPage(effect.page, place);
+      }
+    });
+    checkEffects(effects, place);
   }
 
   // Pages: broken links, dead ends, and which pages can be reached from the start.
@@ -187,20 +247,18 @@ export function validateStory(story: Story): Problem[] {
   for (const page of story.pages) {
     const parts = pageParts(page);
     links.set(page.id, parts.targets);
-    checkEffects(parts.effects, page.id);
-    checkConditions(parts.conditions, page.id);
+    checkEffects(parts.effects, { pageId: page.id });
+    checkConditions(parts.conditions, { pageId: page.id });
     if (page.actions.some((action) => action.label.trim() === '')) {
       problems.push({ level: 'warning', code: 'emptyLabel', pageId: page.id });
     }
-    for (const target of parts.targets) {
-      if (!pageIds.has(target)) problems.push({ level: 'warning', code: 'unknownPage', ref: target, pageId: page.id });
-    }
-    if (!page.ending && parts.targets.length === 0) {
+    for (const target of parts.targets) checkPage(target, { pageId: page.id });
+    if (!page.ending && parts.waysOn === 0) {
       problems.push({ level: 'warning', code: 'deadEnd', pageId: page.id });
     }
   }
   const reached = new Set<PageId>();
-  const queue: PageId[] = pageIds.has(story.startPage) ? [story.startPage] : [];
+  const queue: PageId[] = pageIds.has(story.startPage) ? [story.startPage, ...itemTargets] : [];
   while (queue.length > 0) {
     const id = queue.pop()!;
     if (reached.has(id)) continue;

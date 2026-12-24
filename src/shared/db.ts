@@ -1,4 +1,4 @@
-import type { Page, Story } from './format/types.ts';
+import type { Page, PageId, Story } from './format/types.ts';
 
 /**
  * The editor's projects, kept in the browser's IndexedDB. The player reads from here
@@ -20,6 +20,8 @@ export interface EditorDoc {
 export interface TrashedPage {
   page: Page;
   deletedAt: number;
+  /** Set when this was the start page: the page that became the start instead. */
+  startMovedTo?: PageId;
 }
 
 export interface ProjectRecord {

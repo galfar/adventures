@@ -130,6 +130,7 @@ Rules that keep the format safe to grow:
 - Picture references must be relative paths inside the package. The loader rejects absolute
   paths, `..`, and addresses such as `http:`.
 - Story text is plain text with `**bold**` and `*italic*`. It is never interpreted as HTML.
+  An empty line starts a new paragraph and a single line break is kept.
 
 ### Packaging
 
@@ -187,6 +188,7 @@ and the engine applies the author's outcome:
 - **Lose**: with an `onLose` target, or a "go to page" among its effects, the hero survives
   with 1 hit point and moves there. Without either the game is over.
 - **Flee**: only if the author defined it. The fight starts again on the next visit.
+  If the page to run to does not exist (unfinished story), the fight goes on.
 
 The numbers are constants in [src/shared/engine/rules.ts](../src/shared/engine/rules.ts) and
 easy to tune.
@@ -205,7 +207,8 @@ easy to tune.
 `validateStory()` returns a list of problems as data (a code and the place), for example
 `unknownPage`, `deadEnd`, `unreachablePage`, `unknownItem`, `duplicateId`. Only two things are
 errors that stop the player: a missing start page and duplicate ids. Everything else is a
-warning. The editor will show these in the author's language and jump to the place.
+warning. Before that, `normalizeStory()` fills in missing parts (labels, numbers, lists), so a
+file written by hand does not crash the player or the editor. The editor will show these in the author's language and jump to the place.
 
 ### Tests
 
@@ -374,7 +377,8 @@ The rest of this section describes the design; where the built part differs, it 
   "Make a copy of this page" copies a page with all its choices next to it; whatever inside
   it referred to the page itself or to its own choices now refers to the copy. In the block
   editor, Copy and Paste carry whole rules from one place to another: pasting adds to what is
-  there (conditions must both hold, effects run one after the other), only the parts that
+  there (conditions must both hold, effects run one after the other, before a final "go to
+  page"), only the parts that
   fit, and as one undo step. Copied rules are kept in the browser, so they survive a reload.
   Pasted rules that name something this story does not have show it as "deleted".
 - **Other tabs**: tables for items, counters, the hero and professions, and story settings
@@ -450,7 +454,8 @@ How it is built:
 - **Snapshots**: an automatic copy every few minutes of work and before risky operations
   (import, deleting many pages). The last 20 or so are kept, and any can be restored.
 - **Trash**: deleted pages and items move to a trash and can be put back. Links to a deleted
-  page become hints instead of being removed.
+  page become hints instead of being removed. A start page put back is the start again, unless
+  the author picked another one meanwhile.
 - **Reload and Back**: the address holds the open project and page (`#/project/…/page/…`), so a
   reload or a mistaken Back returns to the same place.
 - **Two tabs**: a lock stops two tabs from editing the same project at once; the second one
@@ -471,7 +476,8 @@ enough to send. Each project has a picture library; a picture can be reused on s
 
 `validateStory()` runs after every change. The results are shown as a list in the author's
 language ("Page *Cave* leads nowhere", "Nobody can reach page *Tower*") and as badges on the
-map. Clicking a hint opens the place.
+map. Clicking a hint opens the place. Pages an item leads to count as reachable, and a page with
+a fight "leads nowhere" when the winner has no way on, even if losing or running away has one.
 
 ### Testing a story
 

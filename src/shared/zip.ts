@@ -7,11 +7,13 @@
 /** Refuse archives that would unpack to more than this (protects phones from "zip bombs"). */
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
 
+const TOO_LARGE = 'The ZIP file is too large.';
+
 const END_RECORD = 0x06054b50;
 const DIRECTORY_ENTRY = 0x02014b50;
 
 /** Unpacks all files of a ZIP archive; keys are paths with `/` separators. */
-export async function readZip(data: ArrayBuffer): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+export async function readZip(data: ArrayBuffer, limit: number = MAX_UNPACKED_BYTES): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
   const bytes = new Uint8Array(data);
   const view = new DataView(data);
 
@@ -29,7 +31,6 @@ export async function readZip(data: ArrayBuffer): Promise<Map<string, Uint8Array
     if (pos + 46 > bytes.length || view.getUint32(pos, true) !== DIRECTORY_ENTRY) throw new Error('Damaged ZIP file.');
     const method = view.getUint16(pos + 10, true);
     const packedSize = view.getUint32(pos + 20, true);
-    const size = view.getUint32(pos + 24, true);
     const nameLength = view.getUint16(pos + 28, true);
     const extraLength = view.getUint16(pos + 30, true);
     const commentLength = view.getUint16(pos + 32, true);
@@ -39,20 +40,41 @@ export async function readZip(data: ArrayBuffer): Promise<Map<string, Uint8Array
     pos += 46 + nameLength + extraLength + commentLength;
     if (name.endsWith('/')) continue; // a folder
 
-    total += size;
-    if (total > MAX_UNPACKED_BYTES) throw new Error('The ZIP file is too large.');
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     const packed = bytes.slice(start, start + packedSize);
-    if (method === 0) files.set(name, packed);
-    else if (method === 8) files.set(name, await inflate(packed));
+    let file: Uint8Array<ArrayBuffer>;
+    if (method === 0) file = packed;
+    else if (method === 8) file = await inflate(packed, limit - total);
     else throw new Error(`Unsupported ZIP compression method ${method}.`);
+    total += file.length;
+    if (total > limit) throw new Error(TOO_LARGE);
+    files.set(name, file);
   }
   return files;
 }
 
-async function inflate(packed: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** Counts the bytes as they come out: the size written in the archive may be a lie. */
+async function inflate(packed: Uint8Array<ArrayBuffer>, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+  const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await reader.cancel();
+      throw new Error(TOO_LARGE);
+    }
+    chunks.push(value);
+  }
+  const file = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    file.set(chunk, at);
+    at += chunk.length;
+  }
+  return file;
 }
 
 // ---- Writing ------------------------------------------------------------------------

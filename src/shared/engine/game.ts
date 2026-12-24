@@ -228,9 +228,15 @@ export class Game {
     const combat = this.state.combat;
     const flee = page.combat?.flee;
     if (!combat || combat.outcome || !flee || !this.begin()) return false;
-    this.state.combat = undefined;
-    this.emit({ kind: 'combatEnd', page: page.id, outcome: 'fled' });
-    this.leaveTo(this.runEffects(flee.effects) ?? flee.target);
+    const target = this.runEffects(flee.effects) ?? flee.target;
+    if (this.index.pages.has(target)) {
+      this.state.combat = undefined;
+      this.emit({ kind: 'combatEnd', page: page.id, outcome: 'fled' });
+      this.leaveTo(target);
+    } else if (!this.checkDeath()) {
+      // Unfinished story: with nowhere to run the fight goes on, or the hero could just walk past.
+      this.emit({ kind: 'brokenLink', target });
+    }
     this.record();
     return true;
   }
@@ -333,7 +339,7 @@ export class Game {
       texts,
       actions,
       combat:
-        state.combat && page.combat
+        state.combat && page.combat && !state.over
           ? {
               enemy: page.combat.enemy,
               enemyHp: state.combat.enemyHp,

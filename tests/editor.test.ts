@@ -90,6 +90,20 @@ test('the last page cannot be deleted, and deleting the start page picks a new s
   assert.equal(doc.story.startPage, other.id);
 });
 
+test('a deleted start page becomes the start again, unless the author picked another', () => {
+  const doc: EditorDoc = { story: newStory('T', 'en'), trash: [] };
+  const second = addPage(doc, { x: 300, y: 0 }).id;
+  const third = addPage(doc, { x: 600, y: 0 }).id;
+  deletePage(doc, 'start');
+  assert.equal(doc.story.startPage, second);
+  restorePage(doc, 0);
+  assert.equal(doc.story.startPage, 'start');
+  deletePage(doc, 'start');
+  doc.story.startPage = third;
+  restorePage(doc, 0);
+  assert.equal(doc.story.startPage, third);
+});
+
 test('choices can be reordered', () => {
   const doc = newDoc();
   const a = addAction(doc, 'start')!;
@@ -184,6 +198,9 @@ test('pasted rules are added to what is there', async () => {
   });
   assert.deepEqual(combineRules({}, { when: did, effects: [give] }, 'effects'), { effects: [give] });
   assert.deepEqual(combineRules({}, { when: did, effects: [give] }, 'condition'), { when: did });
+  // "Go to page" ends the list, so pasted effects go before it.
+  const jump = { type: 'goto', page: 'a' } as const;
+  assert.deepEqual(combineRules({ effects: [say, jump] }, { effects: [give, { type: 'goto', page: 'b' }] }, 'effects'), { effects: [say, give, jump] });
   assert.equal(canPasteRules({ effects: [give] }, 'condition'), false);
   assert.equal(canPasteRules({ when: did }, 'effects'), false);
   assert.equal(canPasteRules({ when: did }, 'choice'), true);

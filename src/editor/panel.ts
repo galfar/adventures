@@ -214,7 +214,8 @@ export function buildPanel(ctx: EditorContext): Child[] {
           }),
         ),
         rulesButton(ctx, t('rules'), ruleSize(action), () => ({
-          title: `${t('choices')}: ${action.label || '?'}`,
+          // Looked up now: typing in the label does not rebuild this form.
+          title: `${t('choices')}: ${findAction(ctx.doc, id, action.id)?.label || '?'}`,
           kind: 'choice',
           mergeKey: `rules:${action.id}`,
           read: (doc) => findAction(doc, id, action.id),
@@ -510,7 +511,7 @@ export function buildPanel(ctx: EditorContext): Child[] {
           type: 'button',
           onclick: () => {
             let created: string | undefined;
-            ctx.change((doc) => void (created = duplicatePage(doc, id, () => t('copyOf', { title: ctx.label(page) }))?.id));
+            ctx.change((doc) => void (created = duplicatePage(doc, id, () => t('copyOf', { title: ctx.label(findPage(ctx.story, id) ?? page) }))?.id));
             // Show the copy: its name ready to change, and the page itself on the map.
             if (created) ctx.select(created, { focus: 'title', reveal: true });
           },

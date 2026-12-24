@@ -214,6 +214,11 @@ p {
   overflow-wrap: break-word;
 }
 
+/* A single Enter in the story text starts a new line, as the author sees it in the editor */
+.page-text p {
+  white-space: pre-line;
+}
+
 .byline {
   text-align: center;
   font-style: italic;

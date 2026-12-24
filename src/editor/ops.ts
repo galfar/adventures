@@ -1,4 +1,4 @@
-import type { EditorDoc } from '../shared/db.ts';
+import type { EditorDoc, TrashedPage } from '../shared/db.ts';
 import { FORMAT_VERSION, type Action, type ActionId, type Effect, type Page, type PageId, type Story } from '../shared/format/types.ts';
 import { forEachEffect } from '../shared/format/validate.ts';
 import type { Rule } from './rules/convert.ts';
@@ -107,9 +107,10 @@ export function deletePage(doc: EditorDoc, pageId: PageId, now: number = Date.no
   const index = story.pages.findIndex((page) => page.id === pageId);
   if (index < 0 || story.pages.length <= 1) return false;
   const [page] = story.pages.splice(index, 1);
-  doc.trash.unshift({ page: page!, deletedAt: now });
+  const entry: TrashedPage = { page: page!, deletedAt: now };
+  if (story.startPage === pageId) entry.startMovedTo = story.startPage = story.pages[0]!.id;
+  doc.trash.unshift(entry);
   doc.trash.length = Math.min(doc.trash.length, TRASH_LIMIT);
-  if (story.startPage === pageId) story.startPage = story.pages[0]!.id;
   return true;
 }
 
@@ -121,6 +122,8 @@ export function restorePage(doc: EditorDoc, trashIndex: number): Page | undefine
   const ids = doc.story.pages.map((p) => p.id);
   if (ids.includes(page.id)) page.id = newId('p', ids);
   doc.story.pages.push(page);
+  // It was the start page, and the author has not picked another one since.
+  if (entry.startMovedTo !== undefined && doc.story.startPage === entry.startMovedTo) doc.story.startPage = page.id;
   return page;
 }
 
@@ -195,14 +198,19 @@ export function duplicatePage(doc: EditorDoc, pageId: PageId, title: (old: strin
 
 /**
  * Adds copied rules to existing ones: conditions must both hold, effects run one after the
- * other. Only the parts this place can hold are taken (a condition has no effects).
+ * other. "Go to page" ends a list, so it stays last and new effects go before it; when both
+ * have one, the existing one stays. Only the parts this place can hold are taken (a condition has no effects).
  */
 export function combineRules(existing: Rule, pasted: Rule, kind: 'choice' | 'effects' | 'condition'): Rule {
   const result: Rule = {};
   const when = kind === 'effects' ? existing.when : pasted.when && existing.when ? { type: 'and' as const, all: [existing.when, pasted.when] } : (pasted.when ?? existing.when);
-  const effects = kind === 'condition' ? existing.effects : [...(existing.effects ?? []), ...(pasted.effects ?? [])];
+  const before = existing.effects ?? [];
+  const jump = before.findIndex((effect) => effect.type === 'goto');
+  const added = kind === 'condition' ? [] : (pasted.effects ?? []);
+  const effects =
+    jump < 0 ? [...before, ...added] : [...before.slice(0, jump), ...added.filter((effect) => effect.type !== 'goto'), ...before.slice(jump)];
   if (when) result.when = structuredClone(when);
-  if (effects?.length) result.effects = structuredClone(effects);
+  if (effects.length) result.effects = structuredClone(effects);
   return result;
 }
 

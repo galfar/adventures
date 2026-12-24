@@ -309,7 +309,10 @@ export class Workspace implements EditorContext {
 
   problemText(problem: Problem): string {
     const page = findPage(this.story, problem.pageId);
-    return this.t(`hint_${problem.code}`, { page: page ? this.label(page) : '', ref: problem.ref ?? '' });
+    const item = this.story.items.find((i) => i.id === problem.itemId);
+    // Problems without a page are in an item, or in what the hero starts with.
+    const place = page ? this.label(page) : item ? item.name || this.t('unnamed') : this.t('heroTitle');
+    return this.t(`hint_${problem.code}`, { page: place, ref: problem.ref ?? '' });
   }
 
   // ---- Internals ------------------------------------------------------------------

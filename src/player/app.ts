@@ -106,7 +106,7 @@ export class PlayerApp {
 
   // ---- Hero creation --------------------------------------------------------------
 
-  private showSetup(profession?: ProfessionId, picked: ItemId[] = []): void {
+  private showSetup(profession?: ProfessionId, picked: ItemId[] = [], keepScroll = false): void {
     const { t, story } = this;
     const hasProfessions = story.professions.length > 0;
     const chosen = story.professions.find((p) => p.id === profession) ?? story.professions[0];
@@ -133,7 +133,7 @@ export class PlayerApp {
     const togglePick = (id: ItemId) => {
       const next = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id];
       // Picking one more than allowed replaces the oldest pick instead of doing nothing.
-      this.showSetup(profession, next.slice(-toPick));
+      this.showSetup(profession, next.slice(-toPick), true);
     };
 
     this.draw(
@@ -152,7 +152,7 @@ export class PlayerApp {
                   {
                     class: 'card',
                     'aria-pressed': String(p.id === profession),
-                    onclick: () => this.showSetup(p.id, []),
+                    onclick: () => this.showSetup(p.id, [], true),
                   },
                   h('strong', { class: 'card-title' }, p.name),
                   p.description && h('span', { class: 'card-text' }, p.description),
@@ -192,6 +192,7 @@ export class PlayerApp {
           ),
         ),
       ),
+      !keepScroll,
     );
   }
 

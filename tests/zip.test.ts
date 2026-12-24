@@ -58,6 +58,16 @@ test('refuses data that is not a ZIP archive', async () => {
   await assert.rejects(readZip(new TextEncoder().encode('this is not a zip file at all').buffer as ArrayBuffer));
 });
 
+test('the size limit counts what really comes out, not what the archive claims', async () => {
+  const { writeZip } = await import('../src/shared/zip.ts');
+  const zip = await writeZip([{ name: 'story.json', data: new Uint8Array(100_000) }]);
+  const view = new DataView(zip.buffer);
+  // Claim one byte in the list of files at the end.
+  for (let i = 0; i < zip.length - 4; i++) if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, 1, true);
+  await assert.rejects(readZip(zip.buffer, 50_000), /too large/);
+  assert.equal((await readZip(zip.buffer, 100_000)).get('story.json')!.length, 100_000);
+});
+
 test('a written archive reads back the same, and unpacking and checksum by Node agree', async () => {
   const { writeZip } = await import('../src/shared/zip.ts');
   const { inflateRawSync, crc32 } = await import('node:zlib');

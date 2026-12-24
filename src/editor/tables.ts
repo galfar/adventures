@@ -94,7 +94,7 @@ export function openItems(ctx: EditorContext): void {
               t('whenUsed'),
               item.use.effects.length,
               () => ({
-                title: `${item.name || t('unnamed')}: ${t('whenUsed')}`,
+                title: `${ctx.story.items.find((i) => i.id === item.id)?.name || t('unnamed')}: ${t('whenUsed')}`,
                 kind: 'effects',
                 mergeKey: `rules:item:${item.id}`,
                 read: (doc) => {

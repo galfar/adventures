@@ -52,6 +52,41 @@ test('validation reports broken links, dead ends and unreachable pages', () => {
   assert.deepEqual(codes.sort(), ['deadEnd:b', 'unknownPage:a', 'unreachablePage:b']);
 });
 
+test('validation follows items, and looks at a fight from the winner\'s side', () => {
+  const story = miniStory(
+    [
+      { id: 'a', text: '', actions: [], combat: { enemy: { name: 'Rat', hp: 1, attack: 0, defense: 0 }, onLose: { target: 'end' } } },
+      { id: 'end', text: '', actions: [], ending: 'neutral' },
+      { id: 'moon', text: '', actions: [], ending: 'neutral' },
+    ],
+    {
+      items: [
+        { id: 'ring', name: 'Ring', use: { effects: [{ type: 'goto', page: 'moon' }] } },
+        { id: 'map', name: 'Map', use: { effects: [{ type: 'if', when: { type: 'hasItem', item: 'gone' }, then: [{ type: 'goto', page: 'nowhere' }] }] } },
+      ],
+    },
+  );
+  const found = validateStory(story).map((p) => `${p.code}:${p.pageId ?? p.itemId}`);
+  assert.deepEqual(found.sort(), ['deadEnd:a', 'unknownItem:map', 'unknownPage:map']);
+});
+
+test('a hand-written story with missing parts is repaired and can be played', () => {
+  const story = normalizeStory({
+    language: 5,
+    hero: {},
+    professions: [{ id: 'p' }],
+    items: [null, { id: 'i', use: {} }],
+    counters: [{ id: 'c' }],
+    pages: [null, { actions: [{}, null], combat: {}, extraTexts: [{}] }],
+  });
+  assert.doesNotThrow(() => validateStory(story));
+  const game = new Game(story);
+  game.start({}, 1);
+  assert.equal(game.view().status, 'combat');
+  assert.equal(game.view().hero.hp, 20);
+  fightToTheEnd(game);
+});
+
 test('a profession gives its stats, fixed items and the chosen items', () => {
   const game = new Game(loadSample('goblin-cave'));
   game.start({ profession: 'thief', items: ['torch', 'rope', 'potion', 'crown'] });
@@ -377,6 +412,25 @@ test('fleeing leaves the fight and applies its price', () => {
   assert.equal(game.state.stats.hp, 8);
   game.act('back');
   assert.equal(game.view().status, 'combat', 'the rat is still there');
+});
+
+test('running away to a page that does not exist does not skip the fight', () => {
+  const pages = fightPages();
+  pages[0]!.combat!.flee = { target: 'gone' };
+  const game = new Game(miniStory(pages));
+  game.start({}, 1);
+  game.flee();
+  assert.equal(game.view().status, 'combat');
+  assert.deepEqual(game.view().notices, [{ kind: 'brokenLink', target: 'gone' }]);
+});
+
+test('an item that kills the hero in a fight ends the fight too', () => {
+  const poison = { id: 'poison', name: 'Poison', use: { effects: [{ type: 'setStat' as const, stat: 'hp' as const, to: 0 }] } };
+  const game = new Game(miniStory(fightPages(), { items: [poison], hero: { stats: { hp: 10, attack: 3, defense: 1 }, items: [{ item: 'poison' }] } }));
+  game.start({}, 1);
+  game.useItem('poison');
+  assert.equal(game.view().status, 'dead');
+  assert.equal(game.view().combat, undefined);
 });
 
 test('usable items heal up to the maximum and are consumed; bonuses count', () => {

@@ -26,7 +26,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * Story text to paragraphs. An empty line starts a new paragraph;
+ * Story text to paragraphs. An empty line starts a new paragraph (single line breaks
+ * inside one are kept by the page's CSS);
  * `**bold**` and `*italic*` are the only formatting.
  */
 export function renderText(text: string): HTMLParagraphElement[] {
@@ -54,8 +55,11 @@ export function openDialog(className: string, build: (dialog: HTMLDialogElement)
   dialog.append(h('div', { class: 'dialog-body' }, build(dialog)));
   dialog.addEventListener('close', () => dialog.remove());
   // Tapping the dark area around the dialog closes it.
+  // The press must begin there too: selecting text in a field often ends outside the dialog.
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', (event) => (pressedOutside = event.target === dialog));
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog && pressedOutside) dialog.close();
   });
   document.body.append(dialog);
   dialog.showModal();
