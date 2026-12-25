@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { endingsFound } from '../src/player/endings.ts';
 import { Game } from '../src/shared/engine/game.ts';
 import { pageNeeds } from '../src/shared/engine/needs.ts';
 import { strike } from '../src/shared/engine/rules.ts';
@@ -675,4 +676,18 @@ test('a counter goes before an item or a stat of the same name, and unknown name
   assert.equal(game.view().texts[0], '7 {Goldd} {Goldd} {toString}');
   const found = validateStory(story).map((p) => `${p.code}:${p.pageId ?? p.itemId}:${p.ref}`);
   assert.deepEqual(found.sort(), ['unknownValue:a:{Goldd}', 'unknownValue:a:{Silver}', 'unknownValue:a:{toString}', 'unknownValue:i:{Rings}']);
+});
+
+test('endings found: counted against the story as it is now', () => {
+  const end = (id: string): Page => ({ id, text: '', actions: [], ending: 'neutral' });
+  const story = miniStory([
+    { id: 'a', text: '', actions: [{ id: 'l', label: 'L', target: 'left' }, { id: 'r', label: 'R', target: 'right' }] },
+    end('left'),
+    end('right'),
+    end('island'),
+  ]);
+  assert.deepEqual(endingsFound(story, []), { found: 0, total: 2 }, 'nobody can get to the island');
+  assert.deepEqual(endingsFound(story, ['left', 'deleted']), { found: 1, total: 2 });
+  assert.deepEqual(endingsFound(story, ['left', 'right', 'island']), { found: 3, total: 3 }, 'reached before the story changed');
+  assert.equal(endingsFound(miniStory([end('only')]), ['only']), undefined, 'one ending is nothing to collect');
 });

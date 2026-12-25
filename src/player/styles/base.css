@@ -455,6 +455,15 @@ p {
   text-align: center;
 }
 
+.endings-found {
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.endings-found strong {
+  color: var(--ink);
+}
+
 .finale h3 {
   font-size: 1.7rem;
 }

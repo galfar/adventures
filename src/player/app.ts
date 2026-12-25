@@ -4,8 +4,9 @@ import type { Notice, StrikeLog } from '../shared/engine/state.ts';
 import type { CounterId, Effect, ItemId, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
 import { confirmDialog, h, openDialog, renderText } from '../shared/dom.ts';
 import { translator, type Translate } from './i18n/index.ts';
+import { endingsFound } from './endings.ts';
 import type { StoryPackage } from './loader.ts';
-import { clearSave, readSave, writeSave } from './storage.ts';
+import { addEnding, clearSave, readEndings, readSave, writeSave } from './storage.ts';
 import { applyTheme } from './themes.ts';
 
 export interface PlayerOptions {
@@ -42,6 +43,8 @@ export class PlayerApp {
   private readonly game: Game;
   /** The page shown by the previous draw, to scroll up only when the page changes. */
   private shownPage: string | undefined;
+  /** The ending reached for the first time just now, remembered because a page is drawn repeatedly. */
+  private newEnding: PageId | undefined;
   /** Only when play-testing from a page that asks about something. */
   private testDraft: TestDraft | undefined;
 
@@ -81,6 +84,7 @@ export class PlayerApp {
         h('h1', null, story.title),
         story.author && h('p', { class: 'byline' }, t('author', { author: story.author })),
         story.description && h('div', { class: 'page-text' }, renderText(story.description)),
+        !this.options.preview && this.endingsLine(),
         h('div', { class: 'divider' }),
         h(
           'nav',
@@ -397,6 +401,8 @@ export class PlayerApp {
 
   private showGame(): void {
     const view = this.game.view();
+    // Testing in the editor is not playing: it must not use up the author's own endings.
+    if (view.status === 'ending' && !this.options.preview && addEnding(this.story.id, view.page.id)) this.newEnding = view.page.id;
     const image = this.pkg.assetUrl(view.page.image);
     const newPage = view.page.id !== this.shownPage;
     this.shownPage = view.page.id;
@@ -600,6 +606,15 @@ export class PlayerApp {
     );
   }
 
+  /** "You found 2 of 5 endings." Nothing before the first one, so it does not give the story away. */
+  private endingsLine(page?: PageId): HTMLElement | false {
+    const { t } = this;
+    const count = endingsFound(this.story, readEndings(this.story.id));
+    if (!count || count.found === 0) return false;
+    const text = count.found === count.total ? `🏆 ${t('endingsAll', { total: count.total })}` : t('endingsSome', { found: count.found, total: count.total });
+    return h('p', { class: 'endings-found' }, page !== undefined && page === this.newEnding && h('strong', null, `✨ ${t('endingNew')} `), text);
+  }
+
   /** The block under the last page: the end of the story, or the hero's death. */
   private finale(view: GameView): HTMLElement {
     const { t } = this;
@@ -618,6 +633,7 @@ export class PlayerApp {
       h('h3', null, title),
       dead && h('p', null, t(view.canGoBack ? 'deadGoBackText' : 'deadText')),
       view.status === 'deadEnd' && h('p', null, t('deadEnd')),
+      view.status === 'ending' && !this.options.preview && this.endingsLine(view.page.id),
       h(
         'nav',
         { class: 'actions' },
@@ -633,6 +649,7 @@ export class PlayerApp {
   }
 
   private restart(): void {
+    this.newEnding = undefined;
     if (!this.options.preview) clearSave(this.story.id);
     this.showSetup();
   }

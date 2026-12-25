@@ -58,7 +58,8 @@ src/shared/dom.ts, i18n.ts      small helpers shared by both apps
 src/player/main.ts              start-up: embedded story, ?story= address, or library
 src/player/app.ts               title page, hero creation, game screen, bag, menu
 src/player/loader.ts            story from a folder, a ZIP, or the page itself
-src/player/storage.ts           saved games in localStorage
+src/player/storage.ts           saved games and endings seen, in localStorage
+src/player/endings.ts           counting "2 of 5 endings"
 src/player/i18n/                en.ts, cs.ts, and the lookup
 src/player/styles/              base.css + one theme-*.css per visual style
 src/editor/                     the editor (layout in section 7)
@@ -284,6 +285,14 @@ every command, including the middle of a fight. Reloading the page, closing the 
 Back loses nothing: the title page offers "Continue". If storage is unavailable (private
 browsing), the game still plays and only continuing later is lost. Counters added to the story
 after the save begin at their start value.
+
+### Endings found
+
+The player remembers which endings were reached, under `adventures.endings.<story id>`. The title
+page and the ending itself say "Endings found: 2 of 5", with "A new ending!" the first time.
+Starting again keeps the list. Dying is not an ending; only pages the author marked count, and
+only those that can be reached (`endings.ts`). Nothing is shown before the first ending is found,
+in stories with a single ending, or in the editor's play-test.
 
 ### Language
 
