@@ -279,6 +279,32 @@ small {
   display: grid;
   grid-template-columns: 1fr minmax(20rem, 26rem);
   min-height: 0;
+  position: relative;
+}
+
+/* A reminder over the corner of the map; never over the page being written. */
+.backup-note {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  max-width: min(22rem, calc(100% - 1.5rem));
+  padding: 0.75rem 0.9rem;
+  background: var(--surface);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+
+.backup-note[hidden] {
+  display: none;
+}
+
+.backup-note p {
+  margin: 0 0 0.6rem;
+}
+
+.backup-due {
+  color: var(--warn);
 }
 
 /* ---- Map ----------------------------------------------------------------------- */
@@ -730,6 +756,7 @@ textarea {
     display: block;
   }
 
+  .panel-open .backup-note,
   .panel-open .map {
     display: none;
   }

@@ -210,19 +210,33 @@ export async function openVersions(ctx: EditorContext): Promise<void> {
   ]);
 }
 
+/** Saves the backup file (.zip) of the project. Throws when it cannot be made. */
+export async function saveBackup(ctx: EditorContext): Promise<void> {
+  await ctx.flush();
+  const story = ctx.story;
+  download(await buildZip(story, await usedPictures(ctx.projectId, story)), fileName(story.title, 'zip'));
+  ctx.backedUp();
+}
+
 /** Saving the adventure as a file: one HTML file for players, or a ZIP for backup and sharing. */
 export function openExport(ctx: EditorContext): void {
   const { t } = ctx;
   openDialog('dialog', (dialog) => {
     const status = h('p', { class: 'field-error', role: 'alert' });
+    const backupText = () => (ctx.backup.at === undefined ? t('backupNever') : t('backupLast', { when: formatTime(ctx, ctx.backup.at) }));
+    const lastBackup = h('p', { class: 'field-note' }, backupText());
     const save = async (kind: 'html' | 'zip') => {
       status.textContent = '';
       try {
+        if (kind === 'zip') {
+          await saveBackup(ctx);
+          lastBackup.textContent = backupText();
+          return;
+        }
         await ctx.flush();
         const story = ctx.story;
         const pictures = await usedPictures(ctx.projectId, story);
-        const blob = kind === 'zip' ? await buildZip(story, pictures) : await buildHtml(story, pictures, await loadTemplate());
-        download(blob, fileName(story.title, kind));
+        download(await buildHtml(story, pictures, await loadTemplate()), fileName(story.title, kind));
       } catch (error) {
         console.error(error);
         status.textContent = t('exportFailed');
@@ -234,6 +248,7 @@ export function openExport(ctx: EditorContext): void {
       h('h2', null, `⬇ ${t('export')}`),
       ctx.problems.length > 0 && h('p', { class: 'field-note' }, `⚠️ ${t('exportHints', { n: ctx.problems.length })}`),
       h('div', { class: 'list' }, option('🌐', t('exportHtml'), t('exportHtmlText'), 'html'), option('📦', t('exportZip'), t('exportZipText'), 'zip')),
+      lastBackup,
       status,
       closeButton(ctx, dialog),
     ];

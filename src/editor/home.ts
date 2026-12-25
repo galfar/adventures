@@ -2,6 +2,7 @@ import { getProject, listAssets, listProjects, removeProject, saveAsset, savePro
 import { confirmDialog, h } from '../shared/dom.ts';
 import type { Story } from '../shared/format/types.ts';
 import { normalizeStory } from '../shared/format/validate.ts';
+import { isOverdue } from './backup.ts';
 import { importZip } from './export.ts';
 import { setEditorLanguage, type Translate } from './i18n/index.ts';
 import { assetRefs, copyStory, ensurePositions, newId, newStory } from './ops.ts';
@@ -80,6 +81,7 @@ export async function showHome(root: HTMLElement, t: Translate, language: string
         { class: 'project-main', href: `#/p/${encodeURIComponent(project.id)}` },
         h('strong', null, titleOf(project)),
         h('small', null, `${t('pagesCount', { n: project.doc.story.pages.length })} · ${t('changed', { when: when(project.updatedAt) })}`),
+        isOverdue(project.backup) && h('small', { class: 'backup-due' }, `📦 ${t('backupDue')}`),
       ),
       h(
         'div',

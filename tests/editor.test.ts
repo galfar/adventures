@@ -205,3 +205,28 @@ test('pasted rules are added to what is there', async () => {
   assert.equal(canPasteRules({ when: did }, 'effects'), false);
   assert.equal(canPasteRules({ when: did }, 'choice'), true);
 });
+
+test('the backup reminder counts work since the last backup, and "later" waits for more', async () => {
+  const { afterBackup, afterWork, isOverdue, newBackupState, remindLater, shouldRemind, WORK_BEFORE_REMINDER } = await import('../src/editor/backup.ts');
+  const work = (state: ReturnType<typeof newBackupState>, units: number) => {
+    for (let i = 0; i < units; i++) state = afterWork(state);
+    return state;
+  };
+  let state = work(newBackupState(), WORK_BEFORE_REMINDER - 1);
+  assert.equal(shouldRemind(state), false);
+  state = afterWork(state);
+  assert.equal(shouldRemind(state), true);
+
+  state = remindLater(state);
+  assert.equal(shouldRemind(state), false);
+  assert.equal(isOverdue(state), true, 'the project list still says so');
+  assert.equal(shouldRemind(work(state, WORK_BEFORE_REMINDER)), true);
+
+  state = afterBackup(1234);
+  assert.equal(state.at, 1234);
+  assert.equal(isOverdue(state), false);
+  assert.equal(shouldRemind(work(state, WORK_BEFORE_REMINDER)), true);
+
+  assert.equal(shouldRemind(newBackupState(20)), true, 'a project with a long past is reminded at once');
+  assert.equal(isOverdue(undefined), false);
+});

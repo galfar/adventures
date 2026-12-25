@@ -18,7 +18,7 @@ describe it there and mark it here as done.
 
 | Idea | Why it helps | Size | State |
 |---|---|---|---|
-| **Backup reminder** | Clearing browser data deletes everything, the biggest risk to an author's work | small | |
+| **Backup reminder** | Clearing browser data deletes everything, the biggest risk to an author's work | small | done |
 | **Find**: search page names, texts and choices, plus "where is this item used?" | Large maps get hard to navigate | small to medium | |
 | **"New item…" inside the blocks** | No need to leave a rule to create the key it needs | small to medium | |
 | **Tidy up the map** | Rescues tangled maps with one undoable click | medium | |

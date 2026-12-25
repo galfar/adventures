@@ -2,6 +2,7 @@ import type { EditorDoc } from '../shared/db.ts';
 import type { Page, PageId, Story } from '../shared/format/types.ts';
 import type { Problem } from '../shared/format/validate.ts';
 import type { Translate } from './i18n/index.ts';
+import type { BackupState } from './backup.ts';
 import type { ChangeOptions } from './store.ts';
 
 /**
@@ -20,6 +21,8 @@ export interface EditorContext {
   readonly problems: Problem[];
   /** True once the author left the project: nothing may open or be edited any more. */
   readonly closed: boolean;
+  /** How much work is not in a backup file yet. */
+  readonly backup: BackupState;
 
   /** The only way to edit: modify the copy you are given. Undo, saving and redrawing follow. */
   change(mutate: (doc: EditorDoc) => void, options?: ChangeOptions): void;
@@ -36,6 +39,8 @@ export interface EditorContext {
   importImage(file: Blob): Promise<string | undefined>;
   /** Writes pending changes to storage now. */
   flush(): Promise<void>;
+  /** A backup file was just saved: the reminder goes away and starts counting again. */
+  backedUp(): void;
   /** Text of a hint in the editor's language. */
   problemText(problem: Problem): string;
 }

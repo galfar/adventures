@@ -34,6 +34,8 @@ export interface ProjectRecord {
   updatedAt: number;
   /** Set when the project is in the "deleted adventures" list. */
   deletedAt?: number;
+  /** For the backup reminder (rules in `editor/backup.ts`). Missing in older projects. */
+  backup?: { at?: number; work: number; remindAt: number };
 }
 
 export interface SnapshotRecord {

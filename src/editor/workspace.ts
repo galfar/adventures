@@ -1,9 +1,10 @@
-import { addSnapshot, getProject, listAssets, listSnapshots, removeAsset, saveAsset, saveProject, type EditorDoc, type ProjectRecord } from '../shared/db.ts';
+import { addSnapshot, getProject, listAssets, listSnapshots, removeAsset, saveAsset, saveProject, updateProject, type EditorDoc, type ProjectRecord } from '../shared/db.ts';
 import { h } from '../shared/dom.ts';
 import type { Page, PageId, Story } from '../shared/format/types.ts';
 import { validateStory, type Problem } from '../shared/format/validate.ts';
+import { afterBackup, afterWork, newBackupState, remindLater, shouldRemind, type BackupState } from './backup.ts';
 import type { EditorContext } from './context.ts';
-import { openExport, openHints, openPreview, openSettings, openTrash, openVersions } from './dialogs.ts';
+import { openExport, openHints, openPreview, openSettings, openTrash, openVersions, saveBackup } from './dialogs.ts';
 import type { Translate } from './i18n/index.ts';
 import { imageFrom, prepareImage } from './images.ts';
 import { MapView } from './map.ts';
@@ -65,6 +66,7 @@ export class Workspace implements EditorContext {
   private readonly map: MapView;
   private readonly panel: HTMLElement;
   private readonly shell: HTMLElement;
+  private readonly backupNote: HTMLElement;
   private readonly bar: Record<'title' | 'undo' | 'redo' | 'status' | 'hints', HTMLElement>;
   private readonly cleanups: (() => void)[] = [];
 
@@ -123,6 +125,8 @@ export class Workspace implements EditorContext {
       if (used.has(asset.path)) workspace.assets.set(asset.path, URL.createObjectURL(asset.blob));
       else void removeAsset(projectId, asset.path);
     }
+    // Older versions are what work is counted by, so they tell how much an older project has.
+    record.backup ??= newBackupState(snapshots.length);
     workspace.lastSnapshot = JSON.stringify(snapshots.at(-1)?.doc ?? null);
     workspace.begin(page);
     return workspace;
@@ -152,6 +156,7 @@ export class Workspace implements EditorContext {
     };
     this.map = new MapView(this);
     this.panel = h('aside', { class: 'panel' });
+    this.backupNote = h('div', { class: 'backup-note', role: 'status', hidden: true });
     this.shell = h(
       'div',
       { class: 'editor' },
@@ -174,7 +179,7 @@ export class Workspace implements EditorContext {
         iconButton('⬇', t('export'), () => openExport(this)),
         h('button', { class: 'action primary bar-play', onclick: () => void openPreview(this) }, `▶ ${t('play')}`),
       ),
-      h('div', { class: 'workspace' }, this.map.element, this.panel),
+      h('div', { class: 'workspace' }, this.map.element, this.panel, this.backupNote),
     );
   }
 
@@ -206,6 +211,7 @@ export class Workspace implements EditorContext {
 
     const timer = window.setInterval(() => void this.snapshot(), SNAPSHOT_EVERY_MS);
     this.cleanups.push(() => window.clearInterval(timer));
+    this.showBackupNote();
     void this.snapshot();
     void navigator.storage?.persist?.();
 
@@ -305,6 +311,16 @@ export class Workspace implements EditorContext {
         },
       );
     return this.saving;
+  }
+
+  get backup(): BackupState {
+    return this.record.backup!;
+  }
+
+  backedUp(): void {
+    this.setBackup(afterBackup(Date.now()));
+    // Say where the file went; without this the note would just vanish.
+    if (!this.backupNote.hidden) this.fillBackupNote(this.t('backupDone'), this.backupButton(this.t('close'), () => this.showBackupNote()));
   }
 
   problemText(problem: Problem): string {
@@ -410,12 +426,58 @@ export class Workspace implements EditorContext {
     this.bar.status.dataset.status = status;
   }
 
+  // ---- Backup reminder ------------------------------------------------------------
+
+  private setBackup(state: BackupState): void {
+    if (this.stopped) return;
+    this.record.backup = state;
+    // In line with the other saves: a save already under way still carries the old state.
+    this.saving = this.saving.then(() => updateProject(this.projectId, { backup: state })).catch(() => {
+      // Only the reminder's timing is lost; the next save of the story writes it anyway.
+    });
+  }
+
+  /** A note over the map, not a dialog: it must not interrupt writing. */
+  private showBackupNote(): void {
+    const { t } = this;
+    if (!shouldRemind(this.backup)) {
+      this.backupNote.hidden = true;
+      return;
+    }
+    const save = this.backupButton(`📦 ${t('backupSave')}`, async () => {
+      try {
+        await saveBackup(this);
+      } catch (error) {
+        console.error(error);
+        this.fillBackupNote(t('exportFailed'), save, later);
+      }
+    });
+    save.classList.add('primary');
+    const later = this.backupButton(t('backupLater'), () => {
+      this.setBackup(remindLater(this.backup));
+      this.showBackupNote();
+    });
+    this.fillBackupNote(t('backupReminder'), save, later);
+  }
+
+  private backupButton(text: string, run: () => void): HTMLElement {
+    return h('button', { class: 'action', onclick: run }, text);
+  }
+
+  private fillBackupNote(text: string, ...buttons: HTMLElement[]): void {
+    this.backupNote.replaceChildren(h('p', null, text), h('div', { class: 'button-row' }, buttons));
+    this.backupNote.hidden = false;
+  }
+
   /** Keeps a copy for "older versions" when the story changed since the last copy. */
   private async snapshot(): Promise<void> {
     if (this.stopped) return;
     const text = JSON.stringify(this.store.current);
     if (text === this.lastSnapshot) return;
     this.lastSnapshot = text;
+    this.setBackup(afterWork(this.backup));
+    // A note already on screen stays as it is (it may be saying that the backup was saved).
+    if (this.backupNote.hidden) this.showBackupNote();
     try {
       await addSnapshot(this.projectId, this.store.current);
     } catch {

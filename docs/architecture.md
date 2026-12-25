@@ -81,7 +81,7 @@ is fetched only when the block editor is first opened.
 | Command | What it does |
 |---|---|
 | `npm run dev` | player at http://localhost:5173, editor at http://localhost:5173/editor.html |
-| `npm test` | engine, ZIP, editor and block-conversion tests (43 tests) |
+| `npm test` | engine, ZIP, editor and block-conversion tests |
 | `npm run template` | rebuild `public/player-template.html` (also run by `dev` and `build`) |
 | `npm run build` | type-check, then build the static site into `dist/` |
 
@@ -336,7 +336,7 @@ Nothing plays sound yet. The design leaves room for it without changing what exi
 |---|---|
 | Project list: new, open, copy, delete to a list it can be put back from, start from an example | "Save as a file": one HTML file or a ZIP; "open an adventure file" on the project list |
 | Map: pages and arrows, pan, zoom, drag pages, drag-to-connect, drag-to-create | "Tidy up" automatic layout of the map |
-| Page panel: name, text, picture, choices, fight, ending, start page, extra texts | Backup reminder |
+| Page panel: name, text, picture, choices, fight, ending, start page, extra texts | |
 | Blocks for the rules of a choice, arrival effects, fight outcomes, extra-text conditions and item use | "New item…" directly from a block's drop-down list |
 | Lists of items, counters, and the hero with professions (top bar: 🎒 🔢 🧙) | |
 | Story settings: name, author, description, language, look, cover | |
@@ -473,9 +473,16 @@ How it is built:
   offers to take over. The home screen changes only the fields it means to (such as "deleted")
   of the project as stored at that moment, so an old list cannot overwrite newer work.
 - **Leaving a project** closes its open dialogs, so nothing can be edited that would not be saved.
-- **Storage loss**: the editor asks the browser for persistent storage and regularly reminds the
-  author to download a backup ZIP, because browser storage can be cleared by the user or the
+- **Storage loss**: the editor asks the browser for persistent storage and reminds the
+  author to save a backup ZIP, because browser storage can be cleared by the user or the
   school's device policy. This is the one risk a web editor cannot fully remove.
+- **Backup reminder** (rules in `editor/backup.ts`): a note over the corner of the map, with
+  "Save a backup" and "Later". It counts work, not days: one unit for each older version
+  stored, so at most one per five minutes and none when nothing changed. It appears after 6 units
+  since the last ZIP, and "Later" waits for 6 more. A project from before the reminder starts
+  with the number of its older versions. The project list marks such adventures too, and "Save as
+  a file" shows when the last backup was. The HTML file does not count, because the editor
+  cannot open it. Whether the download was really kept is something the browser does not tell.
 
 ### Pictures
 
@@ -551,6 +558,7 @@ src/editor/
   rules/blocks.ts  what each block looks like, and the palette
   rules/dialog.ts  the block editor dialog; loads Blockly on first use
   i18n/            editor texts in Czech and English
+  backup.ts        when to remind about a backup file
   export.ts        ZIP and single-HTML export, ZIP import
   editor.css       the editor's own look
 src/shared/db.ts   IndexedDB: projects, pictures, snapshots
@@ -577,7 +585,6 @@ Ways an author shares a finished adventure:
 All four planned steps are built. More ideas, with sizes and a suggested order, are in
 [backlog.md](backlog.md). Remaining polish, in rough order of value:
 
-- a backup reminder in the editor (browser storage can be cleared);
 - "new item…" directly from a block's drop-down list;
 - automatic tidy-up of the map;
 - sound and music (section 6).
