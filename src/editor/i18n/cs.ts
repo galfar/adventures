@@ -130,6 +130,7 @@ export const cs: Messages = {
   styleNeutral: 'Neutrální',
   styleScifi: 'Sci-fi',
   cover: 'Obrázek na titulní stranu',
+  checkpoints: 'Když hrdina padne, hráč se může vrátit k poslední volbě',
   heroStats: 'Hrdina začíná s',
 
   trashEmpty: 'Koš je prázdný.',

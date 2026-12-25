@@ -46,6 +46,8 @@ export interface GameView {
   notices: Notice[];
   /** Everything that happened on this page so far, oldest first (includes `notices`). */
   log: LogEntry[];
+  /** The hero is dead, but `goBack()` can return to the last choice. */
+  canGoBack: boolean;
 }
 
 export interface ActionView {
@@ -136,6 +138,15 @@ export class Game {
 
   /** Continues a saved game. Returns false when the save does not fit this story. */
   restore(saved: GameState): boolean {
+    if (!this.fitStory(saved)) return false;
+    // The story may have changed so that only the checkpoint no longer fits.
+    if (saved.checkpoint && !this.fitStory(saved.checkpoint)) delete saved.checkpoint;
+    this.state = saved;
+    return true;
+  }
+
+  /** Whether a saved state can be played in this story; small differences are repaired. */
+  private fitStory(saved: GameState): boolean {
     if (
       saved?.version !== STATE_VERSION ||
       saved.storyId !== this.story.id ||
@@ -148,7 +159,6 @@ export class Game {
     if (saved.moveTo !== undefined && !this.index.pages.has(saved.moveTo)) delete saved.moveTo;
     // Counters added to the story since the save begin at their start value.
     for (const def of this.story.counters) saved.counters[def.id] ??= def.start;
-    this.state = saved;
     return true;
   }
 
@@ -158,6 +168,7 @@ export class Game {
   act(actionId: ActionId): boolean {
     const action = this.page().actions.find((a) => a.id === actionId);
     if (!action || this.state.combat || this.state.moveTo !== undefined || !this.isAvailable(action) || !this.begin()) return false;
+    this.remember();
     this.state.done[action.id] = (this.state.done[action.id] ?? 0) + 1;
     this.emit({ kind: 'action', action: action.id });
     this.leaveTo(this.runEffects(action.effects) ?? action.target);
@@ -245,12 +256,22 @@ export class Game {
   useItem(itemId: ItemId): boolean {
     const def = this.index.items.get(itemId);
     if (!def || !this.isUsable(def) || !this.begin()) return false;
+    this.remember();
     this.emit({ kind: 'itemUsed', item: def.id });
     if (def.use!.consumed !== false) this.changeItem(def.id, -1, true);
     const jump = this.runEffects(def.use!.effects);
     // A fight cannot be escaped by an item that jumps to another page.
     this.leaveTo(this.state.combat ? undefined : jump);
     this.record();
+    return true;
+  }
+
+  /** After death: returns to the moment before the last choice, with everything as it was then. */
+  goBack(): boolean {
+    const { checkpoint, rng } = this.state;
+    if (!checkpoint || !this.canGoBack()) return false;
+    // The dice go on from where they are; otherwise the same fight would end the same way again.
+    this.state = { ...checkpoint, rng };
     return true;
   }
 
@@ -263,6 +284,7 @@ export class Game {
    */
   testEffect(effect: Effect): boolean {
     const state = this.state;
+    this.remember();
     state.over = undefined;
     if (!this.begin()) return false;
     const jump = this.runEffect(effect);
@@ -361,6 +383,7 @@ export class Game {
       notices: state.notices,
       // Saves from before the log existed still show what the last command did.
       log: state.log ?? (state.notices.length > 0 ? [{ notices: state.notices }] : []),
+      canGoBack: this.canGoBack(),
     };
   }
 
@@ -376,6 +399,20 @@ export class Game {
     this.state.notices = [];
     this.entered = false;
     return true;
+  }
+
+  /**
+   * Keeps the game as it is now for `goBack()`. Called before every choice, but not in a
+   * fight: going back leads to before the fight, where the hero can prepare or go elsewhere.
+   */
+  private remember(): void {
+    const { checkpoint: _, ...now } = this.state;
+    if (now.combat || now.over || now.moveTo !== undefined) return;
+    this.state.checkpoint = structuredClone(now);
+  }
+
+  private canGoBack(): boolean {
+    return !!this.state.over && !!this.state.checkpoint && this.story.checkpoints !== false;
   }
 
   /**

@@ -616,12 +616,17 @@ export class PlayerApp {
       { class: `finale finale-${dead ? 'dead' : (view.page.ending ?? 'neutral')}` },
       h('div', { class: 'divider' }),
       h('h3', null, title),
-      dead && h('p', null, t('deadText')),
+      dead && h('p', null, t(view.canGoBack ? 'deadGoBackText' : 'deadText')),
       view.status === 'deadEnd' && h('p', null, t('deadEnd')),
       h(
         'nav',
         { class: 'actions' },
-        h('button', { class: 'action primary', onclick: () => this.restart() }, t(dead ? 'tryAgain' : 'playAgain')),
+        view.canGoBack && h('button', { class: 'action primary', onclick: () => this.run(() => this.game.goBack()) }, `↩ ${t('goBack')}`),
+        h(
+          'button',
+          { class: view.canGoBack ? 'action' : 'action primary', onclick: () => this.restart() },
+          t(view.canGoBack ? 'restart' : dead ? 'tryAgain' : 'playAgain'),
+        ),
         this.options.onExit && h('button', { class: 'action', onclick: this.options.onExit }, t('otherAdventures')),
       ),
     );

@@ -54,6 +54,8 @@ export const cs: Messages = {
   playAgain: 'Hrát znovu',
   deadTitle: 'Tvůj hrdina padl',
   deadText: 'Tady tvoje dobrodružství končí.',
+  deadGoBackText: 'Můžeš se ale vrátit a zkusit to jinak.',
+  goBack: 'Zpět k poslední volbě',
   tryAgain: 'Zkusit znovu',
   deadEnd: 'Odtud příběh zatím nepokračuje.',
 

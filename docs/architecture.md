@@ -91,7 +91,8 @@ The full definition with comments is [src/shared/format/types.ts](../src/shared/
 Summary:
 
 - **Story**: `id`, `title`, `author`, `description`, `language`, `theme`, `cover`, `startPage`,
-  `hero`, `professions[]`, `items[]`, `counters[]`, `pages[]`.
+  `hero`, `professions[]`, `items[]`, `counters[]`, `pages[]`, and `checkpoints` (`false`
+  turns off going back after death).
 - **Page**: `text` and `actions[]` are all a simple page needs. Optional: `title`, `image`,
   `extraTexts[]` (text shown under a condition), `onFirstVisit` / `onEveryVisit` effects,
   `combat`, `ending`, `pos` (place on the editor map).
@@ -151,7 +152,7 @@ the data as
 `Game` in [src/shared/engine/game.ts](../src/shared/engine/game.ts) is the whole rulebook.
 
 - **Commands** change the game: `start(choice)`, `act(actionId)`, `fightRound()`,
-  `finishCombat()`, `flee()`, `useItem(itemId)`, `moveOn()`. A command that is not allowed
+  `finishCombat()`, `flee()`, `useItem(itemId)`, `moveOn()`, `goBack()`. A command that is not allowed
   right now does nothing and returns `false`.
 - **Results are read where they happen.** When a command's effects say something (a `message`)
   and then lead to another page, the hero does not move yet: `state.moveTo` holds the next page,
@@ -165,6 +166,14 @@ the data as
   (choices that stay, "only once", "already picked"; speaker names are typed into the "say"
   text). Entering a page empties it; it keeps at most 30 entries. `view.notices` is still only
   the last command. Saves from before the log show their last notices.
+- **Going back after death.** Before every choice (and every item used outside a fight) the
+  engine keeps a copy of the game in `state.checkpoint`. When the hero dies, `goBack()` returns
+  to it: the page, items, counters and everything else are as they were before the last choice.
+  Only the dice go on, so a lost fight can end differently. For a fight this means the moment
+  before the hero walked into it. There is one checkpoint, saved with the game. A hero who was
+  already too weak then may have to start again. Pages the author marked as a
+  "defeat" ending are real endings and offer no way back. Authors can turn it off in the story
+  settings.
 - **`view()`** returns everything a screen needs to draw the current moment: the texts, the
   available actions, the fight, the hero, the bag, the counters, and the notices
   ("You got: Rusty key").
@@ -216,7 +225,7 @@ file written by hand does not crash the player or the editor. The editor will sh
 
 `npm test` covers professions and starting items, movement, conditions, locked and one-time
 actions, `goto` / `if` / `chance`, the fight formula, winning, losing, fleeing, items, death,
-broken links, save and continue, waiting with "Continue" after a message, the page's log, page needs and test tools, and 300 random play-throughs of each sample adventure that must
+broken links, save and continue, waiting with "Continue" after a message, the page's log, going back after death, page needs and test tools, and 300 random play-throughs of each sample adventure that must
 all reach an ending without getting stuck.
 
 ## 4. Player (built)
@@ -244,7 +253,7 @@ allows cross-origin requests (CORS).
   neither.
 - **Game**: status bar (hit points, attack, defense, visible counters, bag), the picture, the
   text, the page's log (what happened here, with "➤" lines for the picked choices), then either the fight, the choices, or "Continue ➜" after a result. Endings and death show a closing block
-  with "Play again".
+  with "Play again"; after death also "Back to the last choice".
 - **Bag**: items with descriptions and bonuses, and "Use" for usable items.
 - **Menu**: start again, back to the title page, other adventures.
 
@@ -565,7 +574,8 @@ Ways an author shares a finished adventure:
 
 ## 9. Next steps and open points
 
-All four planned steps are built. Remaining polish, in rough order of value:
+All four planned steps are built. More ideas, with sizes and a suggested order, are in
+[backlog.md](backlog.md). Remaining polish, in rough order of value:
 
 - a backup reminder in the editor (browser storage can be cleared);
 - "new item…" directly from a block's drop-down list;
@@ -589,13 +599,11 @@ Known gaps in what is built:
 - The map does not draw an arrow for a link to a deleted page; it shows as a hint instead.
 - When an author changes a story, an older saved game is kept if its page still exists and
   refused otherwise. There is no finer migration.
-- There are no checkpoints: death means starting again.
 - Status icons are emoji and look slightly different per device.
 - Fight numbers in the samples are a first guess and have not been balanced by playtesting.
 
 Decisions still open:
 
-- Whether dying should offer "go back to the last safe page" instead of only starting again.
 - Whether a profession may also change starting counters (a thief starting with more gold).
 - Whether to bundle a medieval display font for the fantasy style.
 

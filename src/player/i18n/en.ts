@@ -59,6 +59,8 @@ export const en = {
   playAgain: 'Play again',
   deadTitle: 'You have died',
   deadText: 'Your adventure ends here.',
+  deadGoBackText: 'But you can go back and try something else.',
+  goBack: 'Back to the last choice',
   tryAgain: 'Try again',
   deadEnd: 'The story does not continue from here yet.',
 

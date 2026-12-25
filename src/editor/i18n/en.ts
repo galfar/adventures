@@ -134,6 +134,7 @@ export const en = {
   styleNeutral: 'Neutral',
   styleScifi: 'Sci-fi',
   cover: 'Cover picture',
+  checkpoints: 'When the hero dies, the player can go back to the last choice',
   heroStats: 'The hero starts with',
 
   // Trash and versions

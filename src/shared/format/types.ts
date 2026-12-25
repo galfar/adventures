@@ -45,6 +45,8 @@ export interface Story {
   professions: Profession[];
   items: ItemDef[];
   counters: CounterDef[];
+  /** After death the player may go back to the last choice. Default true; false makes a harder game. */
+  checkpoints?: boolean;
   pages: Page[];
 }
 

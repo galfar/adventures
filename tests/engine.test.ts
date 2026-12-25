@@ -483,7 +483,8 @@ test('a saved game continues exactly where it stopped, including the dice', () =
   const play = (game: Game) => {
     game.act('forest-bushes');
     fightToTheEnd(game);
-    return JSON.stringify(game.state);
+    // As saved: the order of the fields and empty ones do not matter.
+    return JSON.parse(JSON.stringify(game.state)) as GameState;
   };
   const original = new Game(story);
   original.start({ profession: 'knight', items: ['torch'] }, 42);
@@ -492,10 +493,80 @@ test('a saved game continues exactly where it stopped, including the dice', () =
 
   const continued = new Game(story);
   assert.equal(continued.restore(saved), true);
-  assert.equal(play(continued), play(original));
+  assert.deepEqual(play(continued), play(original));
 
   const other = new Game(loadSample('ztracena-stanice'));
   assert.equal(other.restore(saved), false, 'a save from another story is refused');
+});
+
+test('after death the hero can go back to the last choice, with new dice', () => {
+  const pages: Page[] = [
+    {
+      id: 'road',
+      text: '',
+      actions: [
+        { id: 'rest', label: 'Rest', once: true, effects: [{ type: 'giveItem', item: 'potion' }] },
+        { id: 'on', label: 'Go on', target: 'lair', effects: [{ type: 'changeCounter', counter: 'gold', by: -1 }, { type: 'message', text: 'Careful...' }] },
+      ],
+    },
+    { id: 'lair', text: '', actions: [], combat: { enemy: { name: 'Dragon', hp: 99, attack: 9, defense: 0 } } },
+  ];
+  const die = (game: Game) => {
+    game.act('on');
+    game.moveOn();
+    game.useItem('potion');
+    fightToTheEnd(game);
+    game.finishCombat();
+  };
+  const game = new Game(miniStory(pages));
+  game.start({}, 1);
+  assert.equal(game.goBack(), false, 'only the dead go back');
+  game.act('rest');
+  die(game);
+  assert.equal(game.view().status, 'dead');
+  assert.equal(game.view().canGoBack, true);
+  const dice = game.state.rng;
+
+  // The way back is part of the saved game.
+  const saved = JSON.parse(JSON.stringify(game.state)) as GameState;
+  const later = new Game(miniStory(pages));
+  assert.equal(later.restore(saved), true);
+  assert.equal(later.goBack(), true);
+  assert.equal(later.view().status, 'playing');
+  assert.equal(later.state.pageId, 'road');
+  assert.equal(later.state.stats.hp, 10);
+  assert.deepEqual(later.state.items, { potion: 1 });
+  assert.equal(later.state.counters.gold, 3);
+  assert.equal(later.state.visits.lair, undefined);
+  assert.equal(later.state.rng, dice, 'the dice do not repeat');
+  assert.deepEqual(later.view().actions.map((a) => a.id), ['on'], 'choices made earlier stay made');
+  die(later);
+  assert.equal(later.goBack(), true, 'going back works again and again');
+
+  const hard = new Game(miniStory(pages, { checkpoints: false }));
+  hard.start({}, 1);
+  die(hard);
+  assert.equal(hard.view().canGoBack, false);
+  assert.equal(hard.goBack(), false);
+});
+
+test('going back is not offered without a choice before, or when its page was deleted', () => {
+  const lair: Page = { id: 'lair', text: '', actions: [], combat: { enemy: { name: 'Dragon', hp: 99, attack: 50, defense: 0 } } };
+  const atOnce = new Game(miniStory([lair]));
+  atOnce.start({}, 1);
+  fightToTheEnd(atOnce);
+  atOnce.finishCombat();
+  assert.equal(atOnce.view().canGoBack, false);
+
+  const game = new Game(miniStory([{ id: 'road', text: '', actions: [{ id: 'on', label: 'On', target: 'lair' }] }, lair]));
+  game.start({}, 1);
+  game.act('on');
+  fightToTheEnd(game);
+  game.finishCombat();
+  const changed = new Game(miniStory([lair]));
+  assert.equal(changed.restore(JSON.parse(JSON.stringify(game.state)) as GameState), true);
+  assert.equal(changed.view().status, 'dead');
+  assert.equal(changed.view().canGoBack, false);
 });
 
 test('a counter added to the story after the save begins at its start value', () => {

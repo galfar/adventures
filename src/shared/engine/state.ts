@@ -40,6 +40,11 @@ export interface GameState {
    * readable. Starts empty on every page. Missing in saves from older versions.
    */
   log?: LogEntry[];
+  /**
+   * The game as it was before the hero's last choice outside a fight, so that death does
+   * not have to mean starting over. Missing before the first choice.
+   */
+  checkpoint?: Omit<GameState, 'checkpoint'>;
 }
 
 /** One command on the current page: the choice the player picked (if any) and what it caused. */

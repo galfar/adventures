@@ -4,7 +4,7 @@ import type { PageId } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
 import { buildHtml, buildZip, download, fileName, loadTemplate, usedPictures } from './export.ts';
 import { restorePage } from './ops.ts';
-import { field, growToFit, pictureField, select, textArea, textInput } from './panel.ts';
+import { checkbox, field, growToFit, pictureField, select, textArea, textInput } from './panel.ts';
 
 /** The editor's dialogs: story settings, hints, trash, older versions, and play-testing. */
 
@@ -59,6 +59,15 @@ export function openSettings(ctx: EditorContext): void {
             'story-theme',
             (value) => ctx.change((doc) => void (doc.story.theme = value), { quiet: true }),
           ),
+        ),
+      ),
+      checkbox(t('checkpoints'), story.checkpoints !== false, (on) =>
+        ctx.change(
+          (doc) => {
+            if (on) delete doc.story.checkpoints;
+            else doc.story.checkpoints = false;
+          },
+          { quiet: true },
         ),
       ),
       h(
