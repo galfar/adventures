@@ -1,8 +1,9 @@
 import type { EditorDoc } from '../shared/db.ts';
 import { h, openDialog } from '../shared/dom.ts';
+import { findValue, sameName } from '../shared/format/placeholders.ts';
 import type { CounterDef, ItemDef, Profession, StartingKit } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
-import { newId } from './ops.ts';
+import { isShownInTexts, newId, renameInTexts } from './ops.ts';
 import { checkbox, field, growToFit, numberInput, pictureField, rulesButton, select, textArea, textInput } from './panel.ts';
 import type { ChangeOptions } from './store.ts';
 
@@ -32,6 +33,29 @@ const doneButton = (ctx: EditorContext, dialog: HTMLDialogElement) =>
   h('div', { class: 'dialog-buttons' }, h('button', { class: 'action primary', onclick: () => dialog.close() }, ctx.t('done')));
 
 const deleteButton = (label: string, run: () => void) => h('button', { class: 'tool', type: 'button', title: label, 'aria-label': label, onclick: run }, '🗑');
+
+/**
+ * The name field of a counter or an item. When the author is done renaming, texts that show
+ * the number by its old name get the new one. Not while typing: half a name may mean something else.
+ */
+function nameInput(ctx: EditorContext, kind: 'counter' | 'item', id: string, name: string, props: Record<string, string>, onInput: (value: string) => void): HTMLInputElement {
+  const means = (text: string) => {
+    const value = findValue(ctx.story, text);
+    return value !== undefined && typeof value === 'object' && (kind === 'counter' ? 'counter' in value && value.counter === id : 'itemCount' in value && value.itemCount === id);
+  };
+  /** The name the texts use now; undefined when it means something else. */
+  let shown = means(name) ? name : undefined;
+  const input = textInput(name, props, onInput);
+  input.addEventListener('change', () => {
+    const next = input.value.trim();
+    if (/[{}]/.test(next) || !means(next)) return;
+    const from = shown;
+    shown = next;
+    if (from === undefined || sameName(from, next) || !isShownInTexts(ctx.doc, from)) return;
+    ctx.change((doc) => renameInTexts(doc, from, next));
+  });
+  return input;
+}
 
 // ---- Items --------------------------------------------------------------------------
 
@@ -63,7 +87,7 @@ export function openItems(ctx: EditorContext): void {
         h(
           'div',
           { class: 'card-head' },
-          textInput(item.name, { placeholder: t('itemNamePlaceholder'), 'aria-label': t('itemName'), 'data-key': `item-name:${item.id}` }, (value) =>
+          nameInput(ctx, 'item', item.id, item.name, { placeholder: t('itemNamePlaceholder'), 'aria-label': t('itemName'), 'data-key': `item-name:${item.id}` }, (value) =>
             edit((i) => void (i.name = value), typing('name')),
           ),
           deleteButton(t('deleteItem'), () => {
@@ -168,7 +192,7 @@ export function openCounters(ctx: EditorContext): void {
         h(
           'div',
           { class: 'card-head' },
-          textInput(counter.name, { placeholder: t('counterNamePlaceholder'), 'aria-label': t('counterName'), 'data-key': `counter-name:${counter.id}` }, (value) =>
+          nameInput(ctx, 'counter', counter.id, counter.name, { placeholder: t('counterNamePlaceholder'), 'aria-label': t('counterName'), 'data-key': `counter-name:${counter.id}` }, (value) =>
             edit((c) => void (c.name = value), typing('name')),
           ),
           deleteButton(t('deleteCounter'), () => {
@@ -210,6 +234,7 @@ export function openCounters(ctx: EditorContext): void {
     return [
       h('h2', null, `🔢 ${t('counters')}`),
       h('p', { class: 'field-note' }, ctx.story.counters.length === 0 ? t('noCounters') : t('countersHelp')),
+      ctx.story.counters.length > 0 && h('p', { class: 'field-note' }, t('valueHelp', { example: `{${ctx.story.counters[0]!.name || t('counterExample')}}` })),
       h('ul', { class: 'cards' }, ctx.story.counters.map(card)),
       h(
         'button',

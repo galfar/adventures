@@ -9,6 +9,7 @@ import type {
   Story,
   Value,
 } from '../format/types.ts';
+import { findValue, replacePlaceholders } from '../format/placeholders.ts';
 import type { GameState } from './state.ts';
 
 /** Quick lookups by id, built once per story. */
@@ -48,6 +49,14 @@ function valueOf(value: Value, state: GameState, index: StoryIndex): number {
   if ('counter' in value) return state.counters[value.counter] ?? 0;
   if ('itemCount' in value) return state.items[value.itemCount] ?? 0;
   return 0;
+}
+
+/** Story text with the present numbers in it: "{Gold} coins" becomes "8 coins". */
+export function fillValues(text: string, story: Story, state: GameState, index: StoryIndex): string {
+  return replacePlaceholders(text, (name) => {
+    const value = findValue(story, name);
+    return value === undefined ? undefined : valueOf(value, state, index);
+  });
 }
 
 /** Evaluates a condition. A missing condition is true; an unknown kind is false. */

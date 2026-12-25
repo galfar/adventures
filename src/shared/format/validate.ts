@@ -1,3 +1,4 @@
+import { findValue, placeholderNames } from './placeholders.ts';
 import type { Condition, Effect, ItemId, Outcome, Page, PageId, StartingKit, Story, Value } from './types.ts';
 import { FORMAT_VERSION } from './types.ts';
 
@@ -16,6 +17,7 @@ export interface Problem {
     | 'unknownCounter'
     | 'unknownProfession'
     | 'unknownAction'
+    | 'unknownValue'
     | 'chooseTooMany'
     | 'emptyLabel'
     | 'unreachablePage'
@@ -23,7 +25,7 @@ export interface Problem {
   pageId?: PageId;
   /** Set when the problem is in what an item does when used. */
   itemId?: ItemId;
-  /** The id that is duplicated or not found. */
+  /** The id that is duplicated or not found; for `unknownValue` the text with its braces. */
   ref?: string;
 }
 
@@ -197,6 +199,13 @@ export function validateStory(story: Story): Problem[] {
       if (effect.type === 'changeCounter' || effect.type === 'setCounter') checkCounter(effect.counter, place);
     }
   };
+  const checkTexts = (texts: (string | undefined)[], effects: Effect[], place: Place) => {
+    const all = [...texts, ...effects.map((effect) => (effect.type === 'message' ? effect.text : undefined))];
+    const names = all.flatMap((text) => (typeof text === 'string' ? placeholderNames(text) : []));
+    for (const name of new Set(names)) {
+      if (!findValue(story, name)) problems.push({ level: 'warning', code: 'unknownValue', ref: `{${name}}`, ...place });
+    }
+  };
   const checkConditions = (conditions: Condition[], place: Place) => {
     for (const root of conditions) {
       forEachCondition(root, (cond) => {
@@ -240,6 +249,7 @@ export function validateStory(story: Story): Problem[] {
       }
     });
     checkEffects(effects, place);
+    checkTexts([], effects, place);
   }
 
   // Pages: broken links, dead ends, and which pages can be reached from the start.
@@ -249,6 +259,11 @@ export function validateStory(story: Story): Problem[] {
     links.set(page.id, parts.targets);
     checkEffects(parts.effects, { pageId: page.id });
     checkConditions(parts.conditions, { pageId: page.id });
+    checkTexts(
+      [page.text, ...(page.extraTexts ?? []).map((extra) => extra.text), ...page.actions.flatMap((action) => [action.label, action.lockedHint])],
+      parts.effects,
+      { pageId: page.id },
+    );
     if (page.actions.some((action) => action.label.trim() === '')) {
       problems.push({ level: 'warning', code: 'emptyLabel', pageId: page.id });
     }

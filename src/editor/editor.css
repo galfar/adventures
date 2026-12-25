@@ -539,6 +539,22 @@ small {
   color: var(--ink-soft);
 }
 
+/* Belongs to the text field above it, and is quieter than the real fields. */
+.value-picker {
+  width: auto;
+  max-width: 100%;
+  min-height: 2.2rem;
+  margin: -0.5rem 0 0.85rem;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.choice-main .value-picker {
+  justify-self: start;
+  margin: 0;
+}
+
 .field-note {
   font-size: 0.88rem;
   color: var(--ink-soft);

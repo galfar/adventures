@@ -1,5 +1,6 @@
 import type { EditorDoc, TrashedPage } from '../shared/db.ts';
 import { FORMAT_VERSION, type Action, type ActionId, type Effect, type Page, type PageId, type Story } from '../shared/format/types.ts';
+import { placeholderNames, replacePlaceholders, sameName } from '../shared/format/placeholders.ts';
 import { forEachEffect } from '../shared/format/validate.ts';
 import type { Rule } from './rules/convert.ts';
 
@@ -217,6 +218,45 @@ export function combineRules(existing: Rule, pasted: Rule, kind: 'choice' | 'eff
 /** Whether copied rules have anything that this place can hold. */
 export function canPasteRules(pasted: Rule, kind: 'choice' | 'effects' | 'condition'): boolean {
   return (kind !== 'effects' && !!pasted.when) || (kind !== 'condition' && !!pasted.effects?.length);
+}
+
+/** Applies `change` to every text that can show numbers, in the story and in its trash. */
+function changeTexts(doc: EditorDoc, change: (text: string) => string): void {
+  const inEffects = (effects: Effect[] | undefined) =>
+    forEachEffect(effects, (effect) => {
+      if (effect.type === 'message') effect.text = change(effect.text);
+    });
+  for (const page of [...doc.story.pages, ...doc.trash.map((entry) => entry.page)]) {
+    page.text = change(page.text);
+    for (const extra of page.extraTexts ?? []) extra.text = change(extra.text);
+    for (const action of page.actions) {
+      action.label = change(action.label);
+      if (action.lockedHint !== undefined) action.lockedHint = change(action.lockedHint);
+      inEffects(action.effects);
+    }
+    inEffects(page.onFirstVisit);
+    inEffects(page.onEveryVisit);
+    inEffects(page.combat?.onWin?.effects);
+    inEffects(page.combat?.onLose?.effects);
+    inEffects(page.combat?.flee?.effects);
+  }
+  for (const item of doc.story.items) inEffects(item.use?.effects);
+}
+
+/** After a counter or an item got a new name: texts that show it as `{old}` follow. */
+export function renameInTexts(doc: EditorDoc, from: string, to: string): void {
+  changeTexts(doc, (text) => replacePlaceholders(text, (name) => (sameName(name, from) ? `{${to}}` : undefined)));
+}
+
+/** Whether any text shows this name as `{name}`. */
+export function isShownInTexts(doc: EditorDoc, name: string): boolean {
+  let found = false;
+  // Works on a copy, because `changeTexts` writes back what it reads.
+  changeTexts(structuredClone(doc), (text) => {
+    found ||= placeholderNames(text).some((other) => sameName(other, name));
+    return text;
+  });
+  return found;
 }
 
 /** A copy of a story for a new project: new story id, everything else the same. */

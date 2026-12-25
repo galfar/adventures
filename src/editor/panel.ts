@@ -1,6 +1,7 @@
 import type { EditorDoc } from '../shared/db.ts';
 import { h } from '../shared/dom.ts';
-import type { Action, ConditionalText, Page, PageId } from '../shared/format/types.ts';
+import { findValue } from '../shared/format/placeholders.ts';
+import type { Action, ConditionalText, Page, PageId, Value } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
 import { addAction, addPage, deletePage, duplicateAction, duplicatePage, findPage, moveAction, spotNear } from './ops.ts';
 import type { Rule } from './rules/convert.ts';
@@ -110,6 +111,34 @@ function findAction(doc: EditorDoc, pageId: PageId, actionId: string): Action | 
 
 export function field(label: string, ...controls: Child[]): HTMLElement {
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), controls);
+}
+
+/**
+ * A list that types `{Gold}` into the text where the cursor was. Only in stories with
+ * counters or items, so that beginners do not meet it before they can use it.
+ */
+function valuePicker(ctx: EditorContext, area: HTMLTextAreaElement): HTMLElement | false {
+  const { t, story } = ctx;
+  if (story.counters.length === 0 && story.items.length === 0) return false;
+  const options: { value: string; label: string }[] = [];
+  /** Offers a name only if it would show this very thing (two things may share a name). */
+  const offer = (name: string, label: string, meant: Value) => {
+    if (!/[{}]/.test(name) && JSON.stringify(findValue(story, name)) === JSON.stringify(meant)) options.push({ value: name.trim(), label });
+  };
+  for (const counter of story.counters) offer(counter.name, `${counter.icon ?? ''} ${counter.name}`.trim(), { counter: counter.id });
+  for (const item of story.items) offer(item.name, t('bCountOf', { name: item.name }), { itemCount: item.id });
+  for (const stat of ['hp', 'maxHp', 'attack', 'defense'] as const) offer(t(stat), t(stat), { stat });
+  const picker = select([{ value: '', label: `＋ ${t('insertValue')}` }, ...options], '', '', (name) => {
+    picker.value = '';
+    if (!name) return;
+    area.setRangeText(`{${name}}`, area.selectionStart, area.selectionEnd, 'end');
+    // As if it was typed: saves the text and makes the field grow.
+    area.dispatchEvent(new Event('input'));
+    area.focus();
+  });
+  picker.classList.add('value-picker');
+  picker.setAttribute('aria-label', t('insertValue'));
+  return picker;
 }
 
 /** A picture with "choose / change / remove". `onSet` receives the stored picture's path. */
@@ -361,19 +390,21 @@ export function buildPanel(ctx: EditorContext): Child[] {
     })),
   );
 
-  const extraText = (extra: ConditionalText, index: number) =>
-    h(
+  const extraText = (extra: ConditionalText, index: number) => {
+    const area = textArea(extra.text, { placeholder: t('extraTextPlaceholder'), 'data-key': `extra-text:${index}`, rows: '2' }, (value) =>
+      edit((p) => {
+        const target = p.extraTexts?.[index];
+        if (target) target.text = value;
+      }, typing(`extra:${index}`)),
+    );
+    return h(
       'div',
       { class: 'choice' },
       h(
         'div',
         { class: 'choice-main' },
-        textArea(extra.text, { placeholder: t('extraTextPlaceholder'), 'data-key': `extra-text:${index}`, rows: '2' }, (value) =>
-          edit((p) => {
-            const target = p.extraTexts?.[index];
-            if (target) target.text = value;
-          }, typing(`extra:${index}`)),
-        ),
+        area,
+        valuePicker(ctx, area),
         rulesButton(ctx, t('showIf'), 1, () => ({
           title: t('showIf'),
           kind: 'condition',
@@ -405,6 +436,10 @@ export function buildPanel(ctx: EditorContext): Child[] {
         ),
       ),
     );
+  };
+  const pageText = textArea(page.text, { placeholder: t('pageTextPlaceholder'), 'data-key': 'text', rows: '5' }, (value) =>
+    edit((p) => void (p.text = value), typing('text')),
+  );
   const isStart = story.startPage === id;
   const onlyPage = story.pages.length <= 1;
 
@@ -419,10 +454,8 @@ export function buildPanel(ctx: EditorContext): Child[] {
         }, typing('title')),
       ),
     ),
-    field(
-      t('pageText'),
-      textArea(page.text, { placeholder: t('pageTextPlaceholder'), 'data-key': 'text', rows: '5' }, (value) => edit((p) => void (p.text = value), typing('text'))),
-    ),
+    field(t('pageText'), pageText),
+    valuePicker(ctx, pageText),
     h(
       'section',
       { class: 'section' },

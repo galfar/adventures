@@ -46,6 +46,7 @@ behaves the same in both.
 index.html                      entry page of the player site
 src/shared/format/types.ts      the story format (the "spec", with comments)
 src/shared/format/validate.ts   normalizeStory(), validateStory()
+src/shared/format/placeholders.ts  numbers in texts: "{Gold}"
 src/shared/engine/game.ts       Game class: commands and view
 src/shared/engine/conditions.ts condition evaluation, item bonuses
 src/shared/engine/rules.ts      fight formula, seeded random numbers
@@ -134,6 +135,22 @@ Rules that keep the format safe to grow:
   paths, `..`, and addresses such as `http:`.
 - Story text is plain text with `**bold**` and `*italic*`. It is never interpreted as HTML.
   An empty line starts a new paragraph and a single line break is kept.
+
+### Numbers in texts
+
+`{Gold}` in a page text, extra text, choice, greyed-out explanation or "say" block shows a number:
+a counter, how many pieces of an item the hero has, or the hero's hit points, maximum hit points,
+attack or defense (with item bonuses, in English or Czech). Rules in `placeholders.ts`:
+
+- It is looked up by the **name**, because authors never see ids; capital letters do not matter.
+  A counter goes before an item, and an item before the hero's own numbers.
+- A name that means nothing stays as written and becomes a hint (`unknownValue`). Older players
+  show the braces.
+- The engine fills numbers in `view()`, so page texts are always up to date. Messages and picked
+  choices keep the number of their moment in the page's log.
+- In the editor, "Show a number in the text" under a text field types it for the author; it is
+  there once the story has a counter or an item. When a counter or an item is renamed, the texts
+  that show it are changed too (`renameInTexts`), as soon as the cursor leaves the name field.
 
 ### Packaging
 

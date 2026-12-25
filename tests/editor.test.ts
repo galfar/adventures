@@ -230,3 +230,19 @@ test('the backup reminder counts work since the last backup, and "later" waits f
   assert.equal(shouldRemind(newBackupState(20)), true, 'a project with a long past is reminded at once');
   assert.equal(isOverdue(undefined), false);
 });
+
+test('renaming a counter or an item changes the texts that show its number', async () => {
+  const { isShownInTexts, renameInTexts } = await import('../src/editor/ops.ts');
+  const story = newStory('T', 'en');
+  const page = story.pages[0]!;
+  page.text = '{Gold} and { gold } and {Golden}';
+  page.actions = [{ id: 'a', label: 'Pay {Gold}', lockedHint: '{Gold}?', effects: [{ type: 'if', when: { type: 'and', all: [] }, then: [{ type: 'message', text: '{gold}!' }] }] }];
+  const doc: EditorDoc = { story, trash: [{ page: { id: 'old', text: '{Gold}', actions: [] }, deletedAt: 1 }] };
+  assert.equal(isShownInTexts(doc, 'GOLD'), true);
+  assert.equal(isShownInTexts(doc, 'Silver'), false);
+  renameInTexts(doc, 'Gold', 'Coins $1');
+  assert.equal(page.text, '{Coins $1} and {Coins $1} and {Golden}');
+  assert.deepEqual([page.actions[0]!.label, page.actions[0]!.lockedHint], ['Pay {Coins $1}', '{Coins $1}?']);
+  assert.match(JSON.stringify(page.actions[0]!.effects), /\{Coins \$1\}!/);
+  assert.equal(doc.trash[0]!.page.text, '{Coins $1}');
+});

@@ -103,7 +103,8 @@ export interface Page {
   id: PageId;
   /** Optional heading; the editor also uses it as the label of the page on the map. */
   title?: string;
-  /** Paragraphs separated by an empty line; a single line break is kept. `**bold**` and `*italic*` are supported. */
+  /** Paragraphs separated by an empty line; a single line break is kept. `**bold**` and `*italic*` are supported.
+   * `{Gold}` shows a number by its name (see placeholders.ts); also in choices and messages. */
   text: string;
   image?: AssetRef;
   /** Extra paragraphs shown only when their condition holds. */

@@ -15,7 +15,7 @@ import type {
   StatName,
   Story,
 } from '../format/types.ts';
-import { buildIndex, effectiveStat, test, type StoryIndex } from './conditions.ts';
+import { buildIndex, effectiveStat, fillValues, test, type StoryIndex } from './conditions.ts';
 import type { TestKit } from './needs.ts';
 import { DIE_SIDES, nextRandom, strike } from './rules.ts';
 import { isNotice, LOG_LIMIT, STATE_VERSION, type GameEvent, type GameState, type LogEntry, type Notice, type RoundLog } from './state.ts';
@@ -169,10 +169,12 @@ export class Game {
     const action = this.page().actions.find((a) => a.id === actionId);
     if (!action || this.state.combat || this.state.moveTo !== undefined || !this.isAvailable(action) || !this.begin()) return false;
     this.remember();
+    // The hero's line keeps the numbers the player saw when picking the choice.
+    const label = this.fill(action.label);
     this.state.done[action.id] = (this.state.done[action.id] ?? 0) + 1;
     this.emit({ kind: 'action', action: action.id });
     this.leaveTo(this.runEffects(action.effects) ?? action.target);
-    this.record(action.label);
+    this.record(label);
     return true;
   }
 
@@ -329,15 +331,15 @@ export class Game {
   view(): GameView {
     const { state, index } = this;
     const page = this.page();
-    const texts = [page.text, ...(page.extraTexts ?? []).filter((t) => test(t.when, state, index)).map((t) => t.text)];
+    const texts = [page.text, ...(page.extraTexts ?? []).filter((t) => test(t.when, state, index)).map((t) => t.text)].map((text) => this.fill(text));
 
     const actions: ActionView[] = [];
     if (!state.combat && !state.over && state.moveTo === undefined) {
       for (const action of page.actions) {
         if (action.once && state.done[action.id]) continue;
-        if (test(action.when, state, index)) actions.push({ id: action.id, label: action.label, enabled: true });
+        if (test(action.when, state, index)) actions.push({ id: action.id, label: this.fill(action.label), enabled: true });
         else if (action.lockedHint) {
-          actions.push({ id: action.id, label: action.label, enabled: false, hint: action.lockedHint });
+          actions.push({ id: action.id, label: this.fill(action.label), enabled: false, hint: this.fill(action.lockedHint) });
         }
       }
     }
@@ -388,6 +390,10 @@ export class Game {
   }
 
   // ---- Internals ------------------------------------------------------------------
+
+  private fill(text: string): string {
+    return fillValues(text, this.story, this.state, this.index);
+  }
 
   private page(): Page {
     return this.index.pages.get(this.state.pageId)!;
@@ -528,7 +534,8 @@ export class Game {
         this.setCounter(effect.counter, effect.to);
         return undefined;
       case 'message':
-        this.emit({ kind: 'message', text: effect.text });
+        // Filled in now: the page's log must not change when the number does.
+        this.emit({ kind: 'message', text: this.fill(effect.text) });
         return undefined;
       case 'goto':
         return effect.page;

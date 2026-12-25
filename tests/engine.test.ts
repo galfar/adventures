@@ -627,3 +627,52 @@ test('random play-throughs of the samples never crash or get stuck', () => {
     assert.ok(endings.size >= 2, `${name}: expected several endings, got ${[...endings].join(', ')}`);
   }
 });
+
+test('texts show numbers by name, as they are at that moment', () => {
+  const game = new Game(
+    miniStory(
+      [
+        {
+          id: 'shop',
+          text: 'You have {Gold} coins, { potion } potions, {hit points}/{Maximum hit points} and {Útok} attack. {Nonsense} {}',
+          extraTexts: [{ when: { type: 'hasItem', item: 'potion' }, text: 'Potions: **{Potion}**' }],
+          actions: [
+            {
+              id: 'buy',
+              label: 'Buy ({gold} left)',
+              effects: [
+                { type: 'changeCounter', counter: 'gold', by: -1 },
+                { type: 'giveItem', item: 'potion' },
+                { type: 'message', text: 'Now you have {Gold}.' },
+              ],
+            },
+            { id: 'castle', label: 'Castle', when: { type: 'compare', left: { counter: 'gold' }, op: '>', right: 99 }, lockedHint: 'You only have {Gold}.' },
+          ],
+        },
+      ],
+      { hero: { stats: { hp: 10, attack: 3, defense: 1 }, items: [{ item: 'sword' }] } },
+    ),
+  );
+  game.start({}, 1);
+  assert.deepEqual(game.view().texts, ['You have 3 coins, 0 potions, 10/10 and 5 attack. {Nonsense} {}']);
+  assert.deepEqual(game.view().actions.map((a) => a.hint ?? a.label), ['Buy (3 left)', 'You only have 3.']);
+  game.act('buy');
+  game.act('buy');
+  const view = game.view();
+  assert.match(view.texts[0]!, /^You have 1 coins, 2 potions/);
+  assert.equal(view.texts[1], 'Potions: **2**');
+  const said = view.log.map((entry) => [entry.choice, entry.notices.flatMap((n) => (n.kind === 'message' ? [n.text] : []))[0]]);
+  assert.deepEqual(said, [['Buy (3 left)', 'Now you have 2.'], ['Buy (2 left)', 'Now you have 1.']], 'the log keeps the old numbers');
+});
+
+test('a counter goes before an item or a stat of the same name, and unknown names are reported once', () => {
+  const story = miniStory(
+    [{ id: 'a', text: '{Attack} {Goldd} {Goldd} {toString}', actions: [{ id: 'x', label: 'X', effects: [{ type: 'chance', percent: 50, then: [{ type: 'message', text: '{Silver}' }] }] }], ending: 'neutral' }],
+    { counters: [{ id: 'c', name: 'attack', start: 7 }], items: [{ id: 'i', name: 'Ring', use: { effects: [{ type: 'message', text: '{Rings}' }] } }] },
+  );
+  const game = new Game(story);
+  game.start({}, 1);
+  assert.equal(game.view().texts[0], '7 {Goldd} {Goldd} {toString}');
+  const found = validateStory(story).map((p) => `${p.code}:${p.pageId ?? p.itemId}:${p.ref}`);
+  assert.deepEqual(found.sort(), ['unknownValue:a:{Goldd}', 'unknownValue:a:{Silver}', 'unknownValue:a:{toString}', 'unknownValue:i:{Rings}']);
+});
