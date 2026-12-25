@@ -523,6 +523,17 @@ language ("Page *Cave* leads nowhere", "Nobody can reach page *Tower*") and as b
 map. Clicking a hint opens the place. Pages an item leads to count as reachable, and a page with
 a fight "leads nowhere" when the winner has no way on, even if losing or running away has one.
 
+### Finding things
+
+- **Find** (🔍 in the top bar, or Ctrl+F) looks through page names, texts, choices, their
+  explanations, what "say" blocks say, enemies, items, counters and professions. Accents and
+  capital letters do not matter, so "jeskyne" finds "Jeskyně". A result opens the page with the
+  cursor in that field, or the list with that item. The last search stays until another project is opened.
+- **Where is it used?** (🔍 next to an item or a counter in its list) shows everything that
+  gives, takes, changes, shows or asks about it, and whether the hero starts with it.
+- The searching is in `find.ts` (no screen, tested), the dialogs in `findDialog.ts`. A new
+  condition or effect that names an item or a counter must be added to `findUses()`.
+
 ### Testing a story
 
 "Play" opens the real player in a frame over the editor, reading the project straight from
@@ -579,6 +590,8 @@ src/editor/
   panel.ts         the page panel and its form helpers
   dialogs.ts       story settings, hints, trash, older versions, play-test
   images.ts        resize and compress
+  find.ts          searching texts, and uses of an item or a counter (tested)
+  findDialog.ts    the Find dialog and "Where is it used?"
   tables.ts        lists of items, counters, hero and professions
   rules/convert.ts conditions and effects <-> block data (no Blockly needed; tested)
   rules/blocks.ts  what each block looks like, and the palette

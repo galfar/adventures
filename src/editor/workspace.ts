@@ -5,6 +5,8 @@ import { validateStory, type Problem } from '../shared/format/validate.ts';
 import { afterBackup, afterWork, newBackupState, remindLater, shouldRemind, type BackupState } from './backup.ts';
 import type { EditorContext } from './context.ts';
 import { openExport, openHints, openPreview, openSettings, openTrash, openVersions, saveBackup } from './dialogs.ts';
+import type { Hit } from './find.ts';
+import { openFind } from './findDialog.ts';
 import type { Translate } from './i18n/index.ts';
 import { imageFrom, prepareImage } from './images.ts';
 import { MapView } from './map.ts';
@@ -169,6 +171,7 @@ export class Workspace implements EditorContext {
         this.bar.redo,
         this.bar.status,
         h('span', { class: 'bar-space' }),
+        iconButton('🔍', t('find'), () => openFind(this)),
         iconButton('🎒', t('items'), () => openItems(this)),
         iconButton('🔢', t('counters'), () => openCounters(this)),
         iconButton('🧙', t('heroTitle'), () => openHero(this)),
@@ -261,6 +264,13 @@ export class Workspace implements EditorContext {
     this.map.render();
     if (this.selected && options.reveal) this.map.reveal(this.selected);
     this.renderPanel(options.focus);
+  }
+
+  openHit(hit: Hit): void {
+    if (hit.pageId) this.select(hit.pageId, { focus: hit.focus, reveal: true });
+    else if (hit.itemId) openItems(this, `item-name:${hit.itemId}`);
+    else if (hit.counterId) openCounters(this, `counter-name:${hit.counterId}`);
+    else openHero(this, hit.professionId && `profession-name:${hit.professionId}`);
   }
 
   focusField(key: string): void {
@@ -373,6 +383,10 @@ export class Workspace implements EditorContext {
     } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
       event.preventDefault();
       this.redo();
+    } else if (key === 'f' && !event.shiftKey) {
+      // The browser's own search would miss everything outside the open page.
+      event.preventDefault();
+      openFind(this);
     }
   }
 

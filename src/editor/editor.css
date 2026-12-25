@@ -709,6 +709,30 @@ textarea {
   text-align: left;
 }
 
+/* A search result: where it is, and the found text below. */
+.list .hit {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  height: auto;
+  padding: 0.5rem 0.75rem;
+}
+
+.hit small {
+  color: var(--ink-soft);
+}
+
+.hit-text {
+  overflow-wrap: anywhere;
+}
+
+.hit mark {
+  padding: 0 0.1rem;
+  color: inherit;
+  background: #fde68a;
+  border-radius: 3px;
+}
+
 .row {
   display: flex;
   align-items: center;

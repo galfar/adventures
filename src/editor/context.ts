@@ -1,6 +1,7 @@
 import type { EditorDoc } from '../shared/db.ts';
 import type { Page, PageId, Story } from '../shared/format/types.ts';
 import type { Problem } from '../shared/format/validate.ts';
+import type { Hit } from './find.ts';
 import type { Translate } from './i18n/index.ts';
 import type { BackupState } from './backup.ts';
 import type { ChangeOptions } from './store.ts';
@@ -28,6 +29,8 @@ export interface EditorContext {
   change(mutate: (doc: EditorDoc) => void, options?: ChangeOptions): void;
   /** Opens a page in the panel. `focus` names a field to put the cursor in; `reveal` scrolls the map to it. */
   select(pageId: PageId | undefined, options?: { focus?: string; reveal?: boolean }): void;
+  /** Opens the place of a search result: a page, or the list the thing is in. */
+  openHit(hit: Hit): void;
   /** Puts the cursor in a field of the page panel (fields are named by their `data-key`). */
   focusField(key: string): void;
 

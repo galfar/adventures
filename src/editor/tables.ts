@@ -3,6 +3,7 @@ import { h, openDialog } from '../shared/dom.ts';
 import { findValue, sameName } from '../shared/format/placeholders.ts';
 import type { CounterDef, ItemDef, Profession, StartingKit } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
+import { openUses } from './findDialog.ts';
 import { isShownInTexts, newId, renameInTexts } from './ops.ts';
 import { checkbox, field, growToFit, numberInput, pictureField, rulesButton, select, textArea, textInput } from './panel.ts';
 import type { ChangeOptions } from './store.ts';
@@ -16,8 +17,11 @@ import type { ChangeOptions } from './store.ts';
 const STATS = ['hp', 'attack', 'defense'] as const;
 const STAT_ICON = { hp: '❤️', attack: '⚔️', defense: '🛡️' };
 
-/** A dialog whose contents are rebuilt by `build`, which receives the redraw function. */
-function listDialog(build: (redraw: () => void, dialog: HTMLDialogElement) => (Node | string | false | undefined)[]): void {
+/**
+ * A dialog whose contents are rebuilt by `build`, which receives the redraw function.
+ * `focus` is the `data-key` of the field to start in.
+ */
+function listDialog(build: (redraw: () => void, dialog: HTMLDialogElement) => (Node | string | false | undefined)[], focus?: string): void {
   const dialog = openDialog('dialog wide', () => []);
   const body = dialog.firstElementChild!;
   const redraw = () => {
@@ -27,12 +31,21 @@ function listDialog(build: (redraw: () => void, dialog: HTMLDialogElement) => (N
     dialog.scrollTop = scroll;
   };
   redraw();
+  if (!focus) return;
+  const field = body.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`);
+  field?.focus();
+  field?.closest('.card')?.scrollIntoView({ block: 'nearest' });
 }
 
 const doneButton = (ctx: EditorContext, dialog: HTMLDialogElement) =>
   h('div', { class: 'dialog-buttons' }, h('button', { class: 'action primary', onclick: () => dialog.close() }, ctx.t('done')));
 
 const deleteButton = (label: string, run: () => void) => h('button', { class: 'tool', type: 'button', title: label, 'aria-label': label, onclick: run }, '🗑');
+
+const usesButton = (ctx: EditorContext, kind: 'item' | 'counter', id: string, dialog: HTMLDialogElement) => {
+  const label = ctx.t('usesButton');
+  return h('button', { class: 'tool', type: 'button', title: label, 'aria-label': label, onclick: () => openUses(ctx, { kind, id }, dialog) }, '🔍');
+};
 
 /**
  * The name field of a counter or an item. When the author is done renaming, texts that show
@@ -59,7 +72,7 @@ function nameInput(ctx: EditorContext, kind: 'counter' | 'item', id: string, nam
 
 // ---- Items --------------------------------------------------------------------------
 
-export function openItems(ctx: EditorContext): void {
+export function openItems(ctx: EditorContext, focus?: string): void {
   const { t } = ctx;
   listDialog((redraw, dialog) => {
     const card = (item: ItemDef) => {
@@ -90,6 +103,7 @@ export function openItems(ctx: EditorContext): void {
           nameInput(ctx, 'item', item.id, item.name, { placeholder: t('itemNamePlaceholder'), 'aria-label': t('itemName'), 'data-key': `item-name:${item.id}` }, (value) =>
             edit((i) => void (i.name = value), typing('name')),
           ),
+          usesButton(ctx, 'item', item.id, dialog),
           deleteButton(t('deleteItem'), () => {
             ctx.change((doc) => void (doc.story.items = doc.story.items.filter((i) => i.id !== item.id)));
             redraw();
@@ -171,12 +185,12 @@ export function openItems(ctx: EditorContext): void {
       ),
       doneButton(ctx, dialog),
     ];
-  });
+  }, focus);
 }
 
 // ---- Counters -----------------------------------------------------------------------
 
-export function openCounters(ctx: EditorContext): void {
+export function openCounters(ctx: EditorContext, focus?: string): void {
   const { t } = ctx;
   listDialog((redraw, dialog) => {
     const card = (counter: CounterDef) => {
@@ -195,6 +209,7 @@ export function openCounters(ctx: EditorContext): void {
           nameInput(ctx, 'counter', counter.id, counter.name, { placeholder: t('counterNamePlaceholder'), 'aria-label': t('counterName'), 'data-key': `counter-name:${counter.id}` }, (value) =>
             edit((c) => void (c.name = value), typing('name')),
           ),
+          usesButton(ctx, 'counter', counter.id, dialog),
           deleteButton(t('deleteCounter'), () => {
             ctx.change((doc) => void (doc.story.counters = doc.story.counters.filter((c) => c.id !== counter.id)));
             redraw();
@@ -254,12 +269,12 @@ export function openCounters(ctx: EditorContext): void {
       ),
       doneButton(ctx, dialog),
     ];
-  });
+  }, focus);
 }
 
 // ---- Hero and professions -----------------------------------------------------------
 
-export function openHero(ctx: EditorContext): void {
+export function openHero(ctx: EditorContext, focus?: string): void {
   const { t } = ctx;
   listDialog((redraw, dialog) => {
     const story = ctx.story;
@@ -418,5 +433,5 @@ export function openHero(ctx: EditorContext): void {
       ),
       doneButton(ctx, dialog),
     ];
-  });
+  }, focus);
 }

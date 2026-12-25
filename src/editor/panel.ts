@@ -372,8 +372,8 @@ export function buildPanel(ctx: EditorContext): Child[] {
         ),
       ];
 
-  const arrival = (['onFirstVisit', 'onEveryVisit'] as const).map((part) =>
-    rulesButton(ctx, t(part === 'onFirstVisit' ? 'firstVisit' : 'everyVisit'), page[part]?.length ?? 0, () => ({
+  const arrival = (['onFirstVisit', 'onEveryVisit'] as const).map((part) => {
+    const button = rulesButton(ctx, t(part === 'onFirstVisit' ? 'firstVisit' : 'everyVisit'), page[part]?.length ?? 0, () => ({
       title: `${t('arrival')}: ${t(part === 'onFirstVisit' ? 'firstVisit' : 'everyVisit')}`,
       kind: 'effects',
       mergeKey: `rules:${id}:${part}`,
@@ -387,8 +387,10 @@ export function buildPanel(ctx: EditorContext): Child[] {
         if (rule.effects) p[part] = rule.effects;
         else delete p[part];
       },
-    })),
-  );
+    }));
+    button.dataset.key = `arrival:${part}`;
+    return button;
+  });
 
   const extraText = (extra: ConditionalText, index: number) => {
     const area = textArea(extra.text, { placeholder: t('extraTextPlaceholder'), 'data-key': `extra-text:${index}`, rows: '2' }, (value) =>

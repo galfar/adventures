@@ -246,3 +246,61 @@ test('renaming a counter or an item changes the texts that show its number', asy
   assert.match(JSON.stringify(page.actions[0]!.effects), /\{Coins \$1\}!/);
   assert.equal(doc.trash[0]!.page.text, '{Coins $1}');
 });
+
+/** A story with an item and a counter used in every possible place. */
+function searchable() {
+  const story = newStory('T', 'cs');
+  story.items = [
+    { id: 'key', name: 'Klíč', description: 'Rezavý.' },
+    { id: 'box', name: 'Truhla', use: { effects: [{ type: 'if', when: { type: 'hasItem', item: 'key' }, then: [{ type: 'message', text: 'Cvak!' }] }] } },
+  ];
+  story.counters = [{ id: 'gold', name: 'Zlato', start: 0 }];
+  story.hero.items = [{ item: 'key' }];
+  story.pages = [
+    {
+      id: 'a',
+      title: 'Jeskyně',
+      text: 'Je tu tma a někde kape voda. Na zemi leží starý rezavý KLÍČ od dveří, které tu nikde nejsou, a vedle něj ještě pár mincí ({Zlato}).',
+      actions: [
+        { id: 'take', label: 'Vzít ho', effects: [{ type: 'giveItem', item: 'key' }, { type: 'chance', percent: 50, then: [{ type: 'changeCounter', counter: 'gold', by: 1 }] }] },
+        { id: 'open', label: 'Otevřít', when: { type: 'not', cond: { type: 'hasItem', item: 'key' } }, lockedHint: 'Máš {klíč} klíčů.', effects: [{ type: 'takeItem', item: 'key' }] },
+      ],
+      extraTexts: [{ when: { type: 'compare', left: 1, op: '<', right: { counter: 'gold' } }, text: 'Cinká to.' }],
+      onEveryVisit: [{ type: 'setCounter', counter: 'gold', to: 0 }],
+      combat: { enemy: { name: 'Krysa', hp: 1, attack: 0, defense: 0 }, onWin: { effects: [{ type: 'message', text: 'Krysa utekla.' }] } },
+    },
+  ];
+  return story;
+}
+
+test('find ignores accents and capitals, and looks in every text', async () => {
+  const { findText } = await import('../src/editor/find.ts');
+  const story = searchable();
+  const places = (query: string) => findText(story, query).map((hit) => hit.place);
+  assert.deepEqual(places('klic'), ['text', 'locked', 'item']);
+  assert.deepEqual(places('KRYSA'), ['enemy', 'afterWin']);
+  assert.deepEqual(places('cvak'), ['itemUse']);
+  assert.deepEqual(places('jeskyne'), ['title']);
+  assert.deepEqual(places('zlato'), ['text', 'counter']);
+  assert.deepEqual(places('  '), []);
+  assert.deepEqual(places('drak'), []);
+  const [hit] = findText(story, ' rezavy klic ');
+  assert.equal(hit!.snippet!.match, 'rezavý KLÍČ');
+  assert.ok(hit!.snippet!.before.startsWith('…') && hit!.snippet!.after.endsWith('…'));
+  assert.equal(hit!.focus, 'text');
+  // The same letters written as two characters each, and an emoji before the match.
+  story.pages[0]!.text = '🗝️ ' + 'Žlutý klíč'.normalize('NFD');
+  assert.equal(findText(story, 'zluty klic')[0]!.snippet!.match.normalize('NFC'), 'Žlutý klíč');
+});
+
+test('uses of an item or a counter are found wherever rules and texts can be', async () => {
+  const { findUses } = await import('../src/editor/find.ts');
+  const story = searchable();
+  const uses = (kind: 'item' | 'counter', id: string) => findUses(story, { kind, id }).map((hit) => `${hit.place}:${hit.uses!.join('+')}`);
+  assert.deepEqual(uses('item', 'key'), ['choiceRules:give', 'locked:show', 'choiceRules:ask+take', 'itemUse:ask', 'start:start']);
+  assert.deepEqual(uses('counter', 'gold'), ['text:show', 'choiceRules:change', 'everyVisit:change', 'extraText:ask']);
+  assert.deepEqual(uses('item', 'box'), []);
+  // With professions the hero's own items are not used.
+  story.professions = [{ id: 'p', name: 'P', stats: { hp: 1, attack: 1, defense: 1 }, choose: { count: 1, from: ['key'] } }];
+  assert.deepEqual(uses('item', 'key').slice(-1), ['start:choose']);
+});
