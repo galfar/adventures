@@ -825,6 +825,52 @@ textarea {
   }
 }
 
+/* ---- Robot play-test ------------------------------------------------------------ */
+
+.robots progress {
+  width: 100%;
+}
+
+.robots h3 {
+  margin-bottom: 0.5rem;
+}
+
+/* A name, how often it happened, and the same as a bar below. */
+.share,
+.list .share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.75rem;
+  height: auto;
+  padding: 0.45rem 0.75rem;
+}
+
+.share-name {
+  overflow-wrap: anywhere;
+}
+
+.share-bar {
+  grid-column: 1 / -1;
+  height: 0.4rem;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 99px;
+}
+
+.share-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink-soft);
+}
+
+.share-fill.good {
+  background: var(--good);
+}
+
+.share-fill.bad {
+  background: var(--danger);
+}
+
 /* ---- Rules: buttons that open the block editor, and the editor itself ---------- */
 
 .rules-button {

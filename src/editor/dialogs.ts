@@ -6,6 +6,8 @@ import { buildHtml, buildZip, download, fileName, loadTemplate, usedPictures } f
 import { restorePage } from './ops.ts';
 import { checkbox, field, growToFit, pictureField, select, textArea, textInput } from './panel.ts';
 
+import { openRobots } from './robotDialog.ts';
+
 /** The editor's dialogs: story settings, hints, trash, older versions, and play-testing. */
 
 function formatTime(ctx: EditorContext, time: number): string {
@@ -274,6 +276,7 @@ export async function openPreview(ctx: EditorContext): Promise<void> {
       { class: 'preview-bar' },
       h('button', { class: 'action', onclick: () => load() }, `▶ ${t('playFromStart')}`),
       selected && h('button', { class: 'action', onclick: () => load(selected) }, `▶ ${t('playFromHere')}`),
+      h('button', { class: 'action', title: t('robotsHelp'), onclick: () => openRobots(ctx, dialog) }, `🤖 ${t('robots')}`),
       h('button', { class: 'action primary', onclick: () => dialog.close() }, t('close')),
     ),
     frame,

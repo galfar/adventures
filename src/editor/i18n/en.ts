@@ -137,6 +137,25 @@ export const en = {
   checkpoints: 'When the hero dies, the player can go back to the last choice',
   heroStats: 'The hero starts with',
 
+  // Robot play-test
+  robots: 'Robots',
+  robotsHelp: 'Robots play the story hundreds of times and tell you how it went',
+  robotsTitle: 'Robot test',
+  robotsPlaying: 'Robots are playing your story…',
+  robotsIntro: 'Robots played your story {n} times. They choose at random, so a clever player does better.',
+  robotsEnds: 'How it ended',
+  robotsDied: 'The hero died',
+  robotsStuck: 'Stuck on “{page}” with nothing to do',
+  robotsLost: 'Went round in circles without an end, mostly near “{page}”',
+  robotsProfessions: 'Victories by profession',
+  robotsFights: 'How often fights were won',
+  robotsDeadly: 'Where heroes died',
+  robotsUnseen: 'No robot got here',
+  robotsUnseenNote: 'Maybe it is just very hard to get there, or no way leads there.',
+  robotsUnpicked: 'No robot could pick these choices',
+  robotsUnpickedNote: 'Can their condition ever be true? Or is the fight on that page too hard?',
+  robotsAllSeen: 'Robots got to every page and picked every choice.',
+
   // Find
   find: 'Find',
   quoted: '“{text}”',

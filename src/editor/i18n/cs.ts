@@ -133,6 +133,25 @@ export const cs: Messages = {
   checkpoints: 'Když hrdina padne, hráč se může vrátit k poslední volbě',
   heroStats: 'Hrdina začíná s',
 
+  // Robot play-test
+  robots: 'Roboti',
+  robotsHelp: 'Roboti zahrají příběh několiksetkrát a řeknou ti, jak to dopadlo',
+  robotsTitle: 'Test s roboty',
+  robotsPlaying: 'Roboti hrají tvůj příběh…',
+  robotsIntro: 'Kolikrát roboti zahráli tvůj příběh: {n}. Vybírají náhodně, takže chytrý hráč dopadne lépe.',
+  robotsEnds: 'Jak to skončilo',
+  robotsDied: 'Hrdina padl',
+  robotsStuck: 'Uvízl na stránce „{page}“, kde není co dělat',
+  robotsLost: 'Chodil pořád dokola a nedošel ke konci, nejčastěji u „{page}“',
+  robotsProfessions: 'Vítězství podle povolání',
+  robotsFights: 'Jak často se souboje vyhrály',
+  robotsDeadly: 'Kde hrdinové padli',
+  robotsUnseen: 'Sem se žádný robot nedostal',
+  robotsUnseenNote: 'Možná je jen moc těžké se tam dostat, nebo tam nevede žádná cesta.',
+  robotsUnpicked: 'Tyhle volby žádný robot nemohl vybrat',
+  robotsUnpickedNote: 'Může jejich podmínka někdy platit? Nebo je souboj na té stránce moc těžký?',
+  robotsAllSeen: 'Roboti prošli všechny stránky a vyzkoušeli všechny volby.',
+
   // Find
   find: 'Hledat',
   quoted: '„{text}“',

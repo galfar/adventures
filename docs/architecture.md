@@ -558,6 +558,21 @@ fight). Neither exists in a normal game or in exports.
   - Changes happen at once through `Game.testEffect()` / `testWinFight()`. These run a
     normal effect (so changes show in the page's log) and also work after death.
 
+**Robots** (🤖 in the play-test bar) play the story 500 times with the real engine, choosing at
+random, and report how it went: how often each ending was reached, how often the hero died, got stuck
+or went round in circles; victories by profession; how often each fight was won; the deadliest
+pages; and pages and choices no robot got to. Everything about a page opens it.
+
+- The playing is in `robots.ts` (no screen, tested), the report in `robotDialog.ts`.
+- Robots prefer choices they have not picked in this game, drink potions when hurt and sometimes run
+  from a fight that goes badly. They do not read, so the numbers are lower than a person's; they are good
+  for comparing (this fight with that one, before a change with after it).
+- After them, up to 300 explorers look for what was missed: each heads for one missed place
+  along the links of the map, with some wandering in between. They only shorten the lists of missed places and are not in the percentages.
+- They play in slices of 25 ms so the editor keeps responding, and stop after 10 seconds.
+  A longer story then gets fewer games, and the report says how many.
+- They always start at the start of the story, and never go back after death.
+
 ### Export and import
 
 Built. "Save as a file" (⬇ in the top bar) offers two files; both can be saved while the story
@@ -591,6 +606,8 @@ src/editor/
   dialogs.ts       story settings, hints, trash, older versions, play-test
   images.ts        resize and compress
   find.ts          searching texts, and uses of an item or a counter (tested)
+  robots.ts        the robot play-test: playing and counting (tested)
+  robotDialog.ts   its progress and report
   findDialog.ts    the Find dialog and "Where is it used?"
   tables.ts        lists of items, counters, hero and professions
   rules/convert.ts conditions and effects <-> block data (no Blockly needed; tested)

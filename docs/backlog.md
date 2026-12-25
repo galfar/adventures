@@ -22,7 +22,7 @@ describe it there and mark it here as done.
 | **Find**: search page names, texts and choices, plus "where is this item used?" | Large maps get hard to navigate | small to medium | done |
 | **"New item…" inside the blocks** | No need to leave a rule to create the key it needs | small to medium | |
 | **Tidy up the map** | Rescues tangled maps with one undoable click | medium | |
-| **Robot play-test**: play the story hundreds of times and report "Won 12%, most deaths at Wolf, nobody reached Tower" | Finds unfair fights and hidden dead ends; the tests already do random play-throughs | medium | |
+| **Robot play-test**: play the story hundreds of times and report "Won 12%, most deaths at Wolf, nobody reached Tower" | Finds unfair fights and hidden dead ends; the tests already do random play-throughs | medium | done |
 
 ## New things stories could do
 

@@ -304,3 +304,89 @@ test('uses of an item or a counter are found wherever rules and texts can be', a
   story.professions = [{ id: 'p', name: 'P', stats: { hp: 1, attack: 1, defense: 1 }, choose: { count: 1, from: ['key'] } }];
   assert.deepEqual(uses('item', 'key').slice(-1), ['start:choose']);
 });
+
+/** Lets the robots play to the end and returns their report. */
+async function robotReport(story: ReturnType<typeof newStory>) {
+  const { RobotTest } = await import('../src/editor/robots.ts');
+  const robots = new RobotTest(story, 1);
+  while (robots.playNext());
+  return robots.report();
+}
+
+test('robots report endings, deaths, fights and what nobody got to', async () => {
+  const story = newStory('T', 'en');
+  story.hero.stats = { hp: 10, attack: 2, defense: 2 };
+  story.items = [{ id: 'key', name: 'Key' }];
+  story.startPage = 'start';
+  const enemy = (hp: number, attack: number) => ({ name: 'E', hp, attack, defense: 0 });
+  story.pages = [
+    {
+      id: 'start',
+      text: '',
+      actions: [
+        { id: 'win', label: '', target: 'mouse' },
+        { id: 'die', label: '', target: 'dragon' },
+        { id: 'stop', label: '', target: 'hole' },
+        { id: 'loop', label: '', target: 'circle' },
+        { id: 'locked', label: '', target: 'tower', when: { type: 'hasItem', item: 'key' } },
+        { id: 'gone', label: '', target: 'missing' },
+      ],
+    },
+    { id: 'mouse', text: '', actions: [], combat: { enemy: enemy(1, 0), onWin: { target: 'castle' } } },
+    { id: 'dragon', text: '', actions: [{ id: 'after', label: '', target: 'castle' }], combat: { enemy: enemy(500, 9) } },
+    { id: 'hole', text: '', actions: [] },
+    { id: 'circle', text: '', actions: [{ id: 'round', label: '', target: 'circle' }] },
+    { id: 'castle', text: '', actions: [], ending: 'victory' },
+    { id: 'tower', text: '', actions: [{ id: 'up', label: '' }], ending: 'neutral' },
+  ];
+  const report = await robotReport(story);
+  const [castle, tower] = report.endings;
+  assert.deepEqual([castle!.pageId, tower!.pageId, tower!.count], ['castle', 'tower', 0]);
+  assert.equal(castle!.count + report.deaths + report.stuck[0]!.count + report.lost[0]!.count, 500, 'every game ended somehow');
+  // Four ways of the same chance (the missing page only sends the hero back to choose again).
+  for (const count of [castle!.count, report.deaths, report.stuck[0]!.count, report.lost[0]!.count]) assert.ok(count > 85 && count < 165, String(count));
+  assert.deepEqual(report.deathPages, [{ pageId: 'dragon', count: report.deaths }]);
+  assert.deepEqual([...report.stuck, ...report.lost].map((entry) => entry.pageId), ['hole', 'circle']);
+  assert.deepEqual(report.fights, [
+    { pageId: 'dragon', fought: report.deaths, won: 0 },
+    { pageId: 'mouse', fought: castle!.count, won: castle!.count },
+  ]);
+  assert.deepEqual(report.unseenPages, ['tower']);
+  assert.deepEqual(report.unpickedChoices, [
+    { pageId: 'start', actionId: 'locked' },
+    { pageId: 'dragon', actionId: 'after' },
+  ]);
+});
+
+test('robots: explorers find a rare path, and only players are counted', async () => {
+  const story = newStory('T', 'en');
+  // Ten right choices in a row: about one game in a million by chance.
+  story.startPage = 'p0';
+  story.pages = [
+    ...Array.from({ length: 10 }, (_, i) => ({
+      id: `p${i}`,
+      text: '',
+      actions: [
+        ...['x', 'y', 'z'].map((name) => ({ id: `${name}${i}`, label: '', target: 'end' })),
+        { id: `go${i}`, label: '', target: i === 9 ? 'secret' : `p${i + 1}` },
+      ],
+    })),
+    { id: 'secret', text: '', actions: [], ending: 'victory' as const },
+    { id: 'end', text: '', actions: [], ending: 'defeat' as const },
+  ];
+  const report = await robotReport(story);
+  assert.equal(report.games, 500);
+  assert.equal(report.endings.reduce((sum, entry) => sum + entry.count, 0), 500);
+  assert.deepEqual(report.unseenPages, []);
+  assert.deepEqual(report.unpickedChoices, []);
+});
+
+test('robots finish the sample adventures and get everywhere', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const name of ['goblin-cave', 'goblinska-jeskyne', 'ztracena-stanice']) {
+    const story = JSON.parse(readFileSync(new URL(`../public/adventures/${name}/story.json`, import.meta.url), 'utf8'));
+    const report = await robotReport(story);
+    assert.deepEqual([report.stuck, report.unseenPages, report.unpickedChoices], [[], [], []], name);
+    assert.ok(report.endings[0]!.count > 0, name);
+  }
+});
