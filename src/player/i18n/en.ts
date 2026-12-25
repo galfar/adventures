@@ -3,6 +3,7 @@ export const en = {
   // Library (list of adventures)
   libraryTitle: 'Adventures',
   libraryIntro: 'Choose an adventure to play.',
+  howItWorks: 'How are adventures made?',
   openFile: 'Open an adventure file (.zip)',
   /** The button that switches the library to the other language, so it is written in that one. */
   switchLanguage: 'Česky',

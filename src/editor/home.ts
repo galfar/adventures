@@ -140,6 +140,7 @@ export async function showHome(root: HTMLElement, t: Translate, language: string
         h(
           'div',
           { class: 'button-row' },
+          h('a', { class: 'action', href: 'intro.html' }, `🎬 ${t('toIntro')}`),
           h('a', { class: 'action', href: 'index.html' }, `▶ ${t('toPlayer')}`),
           h(
             'button',

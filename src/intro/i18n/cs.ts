@@ -1,0 +1,62 @@
+import type { Messages } from './en.ts';
+
+/** České texty úvodní animace. */
+export const cs: Messages = {
+  title: 'Vytvoř si vlastní dobrodružství',
+  switchLanguage: 'English',
+  play: 'Přehrát',
+  pause: 'Zastavit',
+  replay: 'Přehrát znovu',
+  time: 'Čas v animaci',
+  makeOwn: 'Vytvořit dobrodružství',
+  playSample: 'Zahrát si ukázku',
+  allAdventures: 'Všechna dobrodružství',
+
+  capBook: 'Gamebook je příběh, ve kterém rozhoduješ, co se stane dál.',
+  capMap: 'Tady si vytvoříš vlastní. Každá stránka je políčko na mapě.',
+  capWrite: 'Napiš, co se na stránce děje…',
+  capPicture: '…a přidej obrázek.',
+  capChoice: 'Vytáhni šipku a máš volbu.',
+  capMore: 'Přidej další stránky, souboje, poklady a konce.',
+  capBlocks: 'Pravidla poskládáš z bloků.',
+  capPlay: 'Klikni na Hrát a je z toho opravdová hra.',
+  capFight: 'Hoď kostkou, poraz goblina…',
+  capCrown: '…a přines zpátky korunu!',
+  capEnd: 'Všechno funguje v prohlížeči, nic se neinstaluje.',
+
+  bookTitle: 'Goblinská jeskyně',
+  bookText: 'Stojíš před temnou jeskyní.',
+  bookChoice1: 'Chceš-li vejít, otoč na stranu',
+  bookChoice2: 'Chceš-li utéct domů, otoč na stranu',
+
+  pageCave: 'Jeskyně',
+  pageFork: 'Rozcestí',
+  pageForest: 'Les',
+  pageGoblin: 'Goblin',
+  pagePit: 'Propast',
+  pageWolf: 'Vlk',
+  pageCrown: 'Koruna',
+  pageChest: 'Truhla',
+  pageCage: 'Klec',
+
+  playGame: 'Hrát',
+  whatHappens: 'Co se tu děje?',
+  caveText: 'Stojíš před temnou jeskyní. Je z ní cítit kouř.',
+  picture: 'Obrázek',
+  goIn: 'Vejít',
+
+  lightTorch: 'Zapálit pochodeň a vejít',
+  inTheDark: 'Šátrat dovnitř potmě',
+  onlyIf: 'Tuhle volbu jde vybrat, jen když',
+  has: 'má',
+  torch: 'Pochodeň',
+  locked: 'Potřebuješ pochodeň.',
+
+  you: 'Ty',
+  goblin: 'Goblin',
+  rollDice: 'Hodit kostkou',
+  goblinBeaten: 'Goblin je poražen!',
+  victory: 'Máš korunu!',
+  victoryText: 'Slaví celá vesnice.',
+  endTitle: 'O čem bude tvůj příběh?',
+};

@@ -21,6 +21,7 @@ export const cs: Messages = {
   samples: 'Začít z ukázky',
   sampleFailed: 'Ukázku se nepodařilo načíst.',
   switchLanguage: 'English',
+  toIntro: 'Jak to funguje',
   toPlayer: 'Hrát dobrodružství',
   notFound: 'Tohle dobrodružství se nenašlo.',
   yes: 'Ano',

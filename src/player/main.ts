@@ -95,6 +95,7 @@ async function showLibrary(error?: string): Promise<void> {
         h(
           'nav',
           { class: 'actions' },
+          h('button', { class: 'action', onclick: () => location.assign('intro.html') }, `🎬 ${t('howItWorks')}`),
           h('button', { class: 'action', onclick: () => fileInput.click() }, t('openFile')),
           h(
             'button',

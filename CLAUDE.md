@@ -25,6 +25,8 @@ Run tests and the type-check after changes. UI changes also need a look in the b
 - `src/shared/` — also `zip.ts`, `db.ts` (editor projects in IndexedDB), `dom.ts`, `i18n.ts`
 - `src/player/` — player screens, loading, saving, `styles/` (one `theme-*.css` per look)
 - `src/editor/` — editor: `workspace.ts`, `map.ts`, `panel.ts`, `dialogs.ts`, `tables.ts`, `export.ts`, `store.ts`, `ops.ts`
+- `src/intro/` — the intro animation (`intro.html`): `script.ts` has the times and captions,
+  `scenes/` the drawing; every frame is calculated from the time alone
 - `src/editor/rules/` — blocks: `convert.ts` (format ↔ block data, no Blockly), `blocks.ts`, `dialog.ts`
 - `public/adventures/` — sample adventures, listed in `index.json`
 

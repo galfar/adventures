@@ -4,6 +4,7 @@ import type { Messages } from './en.ts';
 export const cs: Messages = {
   libraryTitle: 'Dobrodružství',
   libraryIntro: 'Vyber si dobrodružství, které chceš hrát.',
+  howItWorks: 'Jak se dobrodružství tvoří?',
   openFile: 'Otevřít soubor s dobrodružstvím (.zip)',
   switchLanguage: 'English',
   loading: 'Načítám…',

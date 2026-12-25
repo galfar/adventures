@@ -1,7 +1,8 @@
 # Adventures
 
 **Try it live:** [play the adventures](https://galfar.github.io/adventures/) ·
-[open the editor](https://galfar.github.io/adventures/editor.html)
+[open the editor](https://galfar.github.io/adventures/editor.html) ·
+[watch how it works](https://galfar.github.io/adventures/intro.html) (half a minute)
 
 A framework for making and playing gamebook-style adventures, aimed at young authors
 (about 10–15 years old) who know Scratch- or Blockly-style tools.
@@ -34,6 +35,7 @@ Then open:
 
 - Player: http://localhost:5173
 - Editor: http://localhost:5173/editor.html
+- Intro animation: http://localhost:5173/intro.html
 
 In the editor, "Start from an example" copies one of the sample adventures so there is
 something to look at straight away.
@@ -110,6 +112,7 @@ src/shared/          ZIP reading and writing, editor storage (IndexedDB), small 
 src/player/          player screens, loading, saving, visual styles
 src/editor/          editor: map, page panel, dialogs, undo, export
 src/editor/rules/    blocks for conditions and effects (Blockly)
+src/intro/           the half-minute intro animation (intro.html)
 public/adventures/   sample adventures
 scripts/             build of the single-file player template
 tests/               tests

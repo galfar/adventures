@@ -62,6 +62,8 @@ src/player/i18n/                en.ts, cs.ts, and the lookup
 src/player/styles/              base.css + one theme-*.css per visual style
 src/editor/                     the editor (layout in section 7)
 editor.html                     entry page of the editor
+src/intro/                      the intro animation (section 10)
+intro.html                      entry page of the intro
 scripts/build-template.mjs      builds the single-file player used by the HTML export
 public/adventures/              bundled sample adventures and index.json
 public/blockly-media/           Blockly's small picture files
@@ -596,3 +598,21 @@ Decisions still open:
 - Whether dying should offer "go back to the last safe page" instead of only starting again.
 - Whether a profession may also change starting counters (a thief starting with more gold).
 - Whether to bundle a medieval display font for the fantasy style.
+
+## 10. Intro animation (built)
+
+`intro.html` shows newcomers in 35 seconds what can be made and how: a gamebook opens, one of
+its pages becomes a box on the editor's map, the page gets a text, a picture, a choice and a rule
+made of blocks, and then it is played as a game with a dice fight. It is linked from the player's
+library and from the editor's project list. It uses no library, and speaks Czech and English.
+
+- `script.ts` holds the moments (`AT`) and the captions. To change the pace, edit it there.
+- `timeline.ts` has small helpers without DOM (easing, typing, paths); the tests cover them.
+- `scenes/` has one file per part. Each scene builds its elements once, and `draw(time)` puts
+  them in place. A frame depends only on the time, so pausing and the time bar need no extra code.
+- The stage is always 960 x 640 pixels and is scaled as a whole. The caption is ordinary text
+  below it, so it stays readable on phones and works with screen readers.
+- The editor is a simplified drawing, so small changes to the real one do not make it outdated.
+  The game part uses the player's fantasy theme, the sample's pictures and the engine's
+  `strike()` formula.
+- Someone whose device asks for reduced motion gets it paused, with a play button.

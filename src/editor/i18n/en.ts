@@ -20,6 +20,7 @@ export const en = {
   samples: 'Start from an example',
   sampleFailed: 'The example could not be loaded.',
   switchLanguage: 'Česky',
+  toIntro: 'See how it works',
   toPlayer: 'Play adventures',
   notFound: 'This adventure was not found.',
   yes: 'Yes',
