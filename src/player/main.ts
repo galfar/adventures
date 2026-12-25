@@ -2,6 +2,7 @@ import { PlayerApp } from './app.ts';
 import { h } from '../shared/dom.ts';
 import { libraryLanguage, setLibraryLanguage, translator } from './i18n/index.ts';
 import { loadEmbedded, loadFromProject, loadFromUrl, loadFromZip, type StoryPackage } from './loader.ts';
+import { applyReading, readReading } from './reading.ts';
 import { applyTheme } from './themes.ts';
 
 /**
@@ -135,4 +136,5 @@ async function boot(): Promise<void> {
   return showLibrary();
 }
 
+applyReading(readReading());
 void boot();

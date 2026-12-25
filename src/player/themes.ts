@@ -2,6 +2,7 @@ import './styles/base.css';
 import './styles/theme-fantasy.css';
 import './styles/theme-neutral.css';
 import './styles/theme-scifi.css';
+import './styles/reading.css';
 
 /**
  * The predefined visual styles a story can choose with its `theme` field.

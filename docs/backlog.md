@@ -11,7 +11,7 @@ describe it there and mark it here as done.
 | **Checkpoints**: after death, offer to go back to before the fight or to the last safe place | Dying means starting over, which hurts most in long stories | small to medium | done |
 | **Endings found**: "You found 2 of 5 endings" on the title page | A reason to play again; shows off the author's branches | small | done |
 | **Journey log**: reread the pages and choices so far | Helps when returning after a few days, or after missing a clue | medium | done |
-| **Reading comfort**: text size, an easy-to-read font, "read aloud" with the browser's own voices | Helps younger and dyslexic readers; Czech voices depend on the device | small to medium | |
+| **Reading comfort**: text size, an easy-to-read font, "read aloud" with the browser's own voices | Helps younger and dyslexic readers; Czech voices depend on the device | small to medium | done |
 | **Sound and music** (architecture, section 6) | Adds the most atmosphere; the engine already reports the needed events | large | |
 
 ## Editing

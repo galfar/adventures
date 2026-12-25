@@ -6,6 +6,8 @@ import { confirmDialog, h, openDialog, renderText } from '../shared/dom.ts';
 import { translator, type Translate } from './i18n/index.ts';
 import { endingsFound } from './endings.ts';
 import type { StoryPackage } from './loader.ts';
+import { applyReading, readReading, TEXT_SIZES, writeReading } from './reading.ts';
+import { Speech, spokenParts } from './speech.ts';
 import { addEnding, clearSave, readEndings, readSave, writeSave } from './storage.ts';
 import { applyTheme } from './themes.ts';
 
@@ -43,6 +45,10 @@ export class PlayerApp {
   private readonly options: PlayerOptions;
   private readonly t: Translate;
   private readonly game: Game;
+  private readonly reading = readReading();
+  private readonly speech: Speech;
+  /** Whether the game is on the screen (not the title page or the hero creation). */
+  private playing = false;
   /** The page shown by the previous draw, to scroll up only when the page changes. */
   private shownPage: string | undefined;
   /** The ending reached for the first time just now, remembered because a page is drawn repeatedly. */
@@ -57,6 +63,8 @@ export class PlayerApp {
     this.options = options;
     this.t = translator(options.language ?? this.story.language);
     this.game = new Game(this.story);
+    // The voice follows the story, not the buttons: a play-test may have them in another language.
+    this.speech = new Speech(this.story.language, () => this.updateReadButton());
     document.title = this.story.title;
     document.documentElement.lang = this.story.language;
     applyTheme(options.theme ?? this.story.theme);
@@ -68,6 +76,7 @@ export class PlayerApp {
   // ---- Title page -----------------------------------------------------------------
 
   private showTitle(): void {
+    this.leaveGame();
     const { t, story } = this;
     const saved = this.options.preview ? undefined : readSave(story.id);
     const canContinue = saved !== undefined && new Game(story).restore(saved);
@@ -104,6 +113,7 @@ export class PlayerApp {
               t('continueGame'),
             ),
           h('button', { class: canContinue ? 'action' : 'action primary', onclick: startNew }, t('newGame')),
+          h('button', { class: 'action', onclick: () => this.openReading() }, `🔎 ${t('reading')}`),
           this.options.onExit && h('button', { class: 'action', onclick: this.options.onExit }, t('otherAdventures')),
         ),
       ),
@@ -113,6 +123,7 @@ export class PlayerApp {
   // ---- Hero creation --------------------------------------------------------------
 
   private showSetup(profession?: ProfessionId, picked: ItemId[] = [], keepScroll = false): void {
+    this.leaveGame();
     const { t, story } = this;
     const hasProfessions = story.professions.length > 0;
     const chosen = story.professions.find((p) => p.id === profession) ?? story.professions[0];
@@ -401,13 +412,15 @@ export class PlayerApp {
     this.showGame();
   }
 
-  private showGame(): void {
+  /** `silent`: only the looks have changed, so there is nothing new to read aloud. */
+  private showGame(silent = false): void {
     const view = this.game.view();
     // Testing in the editor is not playing: it must not use up the author's own endings.
     if (view.status === 'ending' && !this.options.preview && addEnding(this.story.id, view.page.id)) this.newEnding = view.page.id;
     const image = this.pkg.assetUrl(view.page.image);
     const newPage = view.page.id !== this.shownPage;
     this.shownPage = view.page.id;
+    this.playing = true;
 
     this.draw(
       this.hud(view),
@@ -453,6 +466,29 @@ export class PlayerApp {
     );
     // On the same page the log grows; keep the newest line on screen (phones).
     if (!newPage) this.root.querySelector('.notices > :last-child')?.scrollIntoView({ block: 'nearest' });
+
+    if (silent) return;
+    if (newPage) this.speech.stop();
+    if (!this.reading.aloud) return;
+    const parts = spokenParts(view, !newPage);
+    // A round of a fight says nothing new; let the voice finish the page.
+    if (parts.length > 0) this.speech.speak(parts);
+  }
+
+  private leaveGame(): void {
+    this.playing = false;
+    // The same page shown later is new again.
+    this.shownPage = undefined;
+    this.speech.stop();
+  }
+
+  private updateReadButton(): void {
+    const button = this.root.querySelector('.read-button');
+    if (!button) return;
+    const label = this.t(this.speech.speaking ? 'readStop' : 'readAgain');
+    button.textContent = this.speech.speaking ? '⏹️' : '🔊';
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
   }
 
   private run(command: () => boolean): void {
@@ -480,6 +516,18 @@ export class PlayerApp {
         this.stat('🛡️', t('defense'), view.hero.defense),
         view.counters.filter((c) => c.def.show).map((c) => this.stat(c.def.icon ?? '', c.def.name, c.value)),
       ),
+      this.reading.aloud &&
+        this.speech.available &&
+        h(
+          'button',
+          {
+            class: 'icon-button read-button',
+            'aria-label': t(this.speech.speaking ? 'readStop' : 'readAgain'),
+            title: t(this.speech.speaking ? 'readStop' : 'readAgain'),
+            onclick: () => (this.speech.speaking ? this.speech.stop() : this.speech.speak(spokenParts(this.game.view(), false))),
+          },
+          this.speech.speaking ? '⏹️' : '🔊',
+        ),
       this.options.preview &&
         h('button', { class: 'icon-button', 'aria-label': t('testTools'), title: t('testTools'), onclick: () => this.openTestTools() }, '🛠'),
       h(
@@ -723,6 +771,81 @@ export class PlayerApp {
     fill();
   }
 
+  /** Text size, letters and reading aloud. Changes show at once, in the dialog and behind it. */
+  private openReading(): void {
+    const { t, reading, speech } = this;
+    const change = (part: Partial<typeof reading>) => {
+      Object.assign(reading, part);
+      writeReading(reading);
+      applyReading(reading);
+    };
+    /** Buttons of which one is chosen. */
+    const oneOf = <T,>(label: string, options: { value: T; text: string; name?: string; class?: string }[], chosen: T, pick: (value: T) => void) => {
+      const buttons = options.map((option) =>
+        h(
+          'button',
+          {
+            class: `action small ${option.class ?? ''}`,
+            'aria-label': option.name,
+            'aria-pressed': String(option.value === chosen),
+            onclick: () => {
+              pick(option.value);
+              buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(options[i] === option)));
+            },
+          },
+          option.text,
+        ),
+      );
+      return h('div', { class: 'reading-row', role: 'group', 'aria-label': label }, h('span', null, label), buttons);
+    };
+    const sizes = oneOf(
+      t('textSize'),
+      TEXT_SIZES.map((value) => ({ value: value as number, text: 'A', name: `${value} %` })),
+      reading.size,
+      (size) => change({ size }),
+    );
+    // Each button shows its size compared with the others.
+    sizes.querySelectorAll('button').forEach((button, i) => (button.style.fontSize = `${TEXT_SIZES[i]! / 100}em`));
+
+    const aloud = h('input', {
+      type: 'checkbox',
+      checked: reading.aloud,
+      onchange: () => {
+        change({ aloud: aloud.checked });
+        if (!aloud.checked) speech.stop();
+        if (!this.playing) return;
+        this.showGame(true);
+        if (aloud.checked) speech.speak(spokenParts(this.game.view(), false));
+      },
+    });
+    const noVoice = h('p', { class: 'muted' }, t('noVoice'));
+    const checkVoice = () => {
+      noVoice.hidden = speech.available;
+      aloud.disabled = !speech.available;
+    };
+    checkVoice();
+    // The list of voices may arrive a moment later.
+    window.speechSynthesis?.addEventListener('voiceschanged', checkVoice);
+
+    const dialog = openDialog('dialog', (d) => [
+      h('h3', null, t('reading')),
+      sizes,
+      oneOf(
+        t('letters'),
+        [
+          { value: false, text: t('lettersUsual') },
+          { value: true, text: t('lettersEasy'), class: 'easy-letters' },
+        ],
+        reading.easyFont,
+        (easyFont) => change({ easyFont }),
+      ),
+      h('label', { class: 'reading-row' }, aloud, h('span', null, `🔊 ${t('readAloud')}`)),
+      noVoice,
+      h('div', { class: 'dialog-buttons' }, h('button', { class: 'action primary', onclick: () => d.close() }, t('close'))),
+    ]);
+    dialog.addEventListener('close', () => window.speechSynthesis?.removeEventListener('voiceschanged', checkVoice));
+  }
+
   /** Everything the player has read in this game, to read again. */
   private openJourney(): void {
     const { t, game } = this;
@@ -775,6 +898,17 @@ export class PlayerApp {
             },
           },
           `📜 ${t('journey')}`,
+        ),
+        h(
+          'button',
+          {
+            class: 'action',
+            onclick: () => {
+              dialog.close();
+              this.openReading();
+            },
+          },
+          `🔎 ${t('reading')}`,
         ),
         h(
           'button',

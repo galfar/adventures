@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { endingsFound } from '../src/player/endings.ts';
+import { pickVoice, spokenParts } from '../src/player/speech.ts';
 import { Game } from '../src/shared/engine/game.ts';
 import { pageNeeds } from '../src/shared/engine/needs.ts';
 import { strike } from '../src/shared/engine/rules.ts';
@@ -749,4 +750,33 @@ test('journey: a very long game keeps only the last pages', () => {
   game.start({}, 1);
   for (let i = 0; i < 500; i++) game.act('x');
   assert.ok(game.journey().length >= 200 && game.journey().length <= 201, String(game.journey().length));
+});
+
+test('reading aloud: what is read, and by which voice', () => {
+  const game = new Game(
+    miniStory([
+      {
+        id: 'a',
+        title: '🐺 Wolf',
+        text: 'It is **very** *big*.\n\nRun!',
+        actions: [
+          { id: 'talk', label: 'Talk', effects: [{ type: 'message', text: 'Grr 🐾' }] },
+          { id: 'locked', label: 'Open', when: { type: 'hasItem', item: 'potion' }, lockedHint: 'Locked' },
+        ],
+      },
+    ]),
+  );
+  game.start({}, 1);
+  assert.deepEqual(spokenParts(game.view(), false), ['Wolf', 'It is very big.', 'Run!', 'Talk']);
+  assert.deepEqual(spokenParts(game.view(), true), []);
+  game.act('talk');
+  assert.deepEqual(spokenParts(game.view(), true), ['Grr']);
+  assert.deepEqual(spokenParts(game.view(), false), ['Wolf', 'It is very big.', 'Run!', 'Grr', 'Talk']);
+
+  const voice = (lang: string, localService = true, isDefault = false) => ({ lang, localService, default: isDefault });
+  const voices = [voice('en-US', true, true), voice('cs-CZ', false), voice('cs_CZ'), voice('en-GB')];
+  assert.equal(pickVoice(voices, 'cs'), voices[2], 'a voice in the device first');
+  assert.equal(pickVoice(voices, 'en-GB'), voices[3]);
+  assert.equal(pickVoice(voices, 'en'), voices[0]);
+  assert.equal(pickVoice(voices, 'de'), undefined, 'never a voice of another language');
 });

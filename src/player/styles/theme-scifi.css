@@ -57,6 +57,7 @@
   clip-path: polygon(0.6rem 0, 100% 0, 100% calc(100% - 0.6rem), calc(100% - 0.6rem) 100%, 0 100%, 0 0.6rem);
 }
 
+[data-theme='scifi'] .reading-row .action[aria-pressed='true'],
 [data-theme='scifi'] .card[aria-pressed='true'] {
   outline: none;
   background: rgb(53 224 255 / 24%);

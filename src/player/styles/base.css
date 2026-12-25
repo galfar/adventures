@@ -87,10 +87,23 @@ p {
   background: var(--hud-bg);
   color: var(--hud-ink);
   border-bottom: var(--hud-border);
+  /* The bar has to fit on a phone, so it grows less than the text when the reader wants bigger letters. */
+  font-size: min(1.0625rem, 20px);
+}
+
+.hud .icon-button {
+  width: min(2.75rem, 46px);
+  height: min(2.75rem, 46px);
+  font-size: min(1.3rem, 22px);
+}
+
+.hud .bar {
+  width: min(4.5rem, 72px);
 }
 
 .hud-stats {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -585,6 +598,40 @@ button.card:hover {
   margin-left: 0.6rem;
   font-weight: 400;
   white-space: nowrap;
+}
+
+/* Text size, letters, reading aloud */
+.reading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+label.reading-row {
+  flex-wrap: nowrap;
+}
+
+.reading-row[role='group'] > span {
+  flex-basis: 100%;
+}
+
+.reading-row .action {
+  justify-content: center;
+  min-width: 2.75rem;
+}
+
+.reading-row .action[aria-pressed='true'] {
+  background: var(--button-hover-bg);
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.reading-row input {
+  width: 1.4rem;
+  height: 1.4rem;
+  accent-color: var(--accent);
 }
 
 /* The journey: pages already read, one after another */

@@ -1,0 +1,41 @@
+/*
+ * "Easy to read" letters, chosen by the reader. They replace the fonts of every theme:
+ * plain letters that are hard to mix up, more space between them, no capitals-only
+ * headings, no italics and no drop cap, which tears the first word apart.
+ */
+
+[data-theme][data-letters='easy'] {
+  --font-body: Verdana, 'DejaVu Sans', Tahoma, Roboto, 'Noto Sans', system-ui, sans-serif;
+  --font-title: var(--font-body);
+  --title-variant: normal;
+  --title-transform: none;
+  --title-spacing: normal;
+}
+
+[data-letters='easy'] :is(.page-text, .notices, .card-text, .actions) {
+  letter-spacing: 0.02em;
+  word-spacing: 0.12em;
+  line-height: 1.8;
+}
+
+[data-letters='easy'] :is(em, .byline, .notice-choice, .hint, .kit-items) {
+  font-style: normal;
+}
+
+/* Without italics an emphasised word still has to stand out. */
+[data-letters='easy'] em {
+  font-weight: 700;
+}
+
+[data-theme][data-letters='easy'] .page-text.lead > p:first-child::first-letter {
+  float: none;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
+  color: inherit;
+}
+
+[data-theme][data-letters='easy'] .action.primary {
+  text-transform: none;
+}

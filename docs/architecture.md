@@ -275,7 +275,8 @@ allows cross-origin requests (CORS).
 - **Bag**: items with descriptions and bonuses, and "Use" for usable items.
 - **Journey** (📜 in the menu): every page read in this game, with what happened there and the picked
   choices, to read again.
-- **Menu**: journey, start again, back to the title page, other adventures.
+- **Text size and reading** (on the title page and in the menu), see below.
+- **Menu**: journey, reading, start again, back to the title page, other adventures.
 
 After every command the game is saved first and the screen is then drawn again from `view()`.
 There is no partial updating to get out of sync. Stories are small enough for this to be instant.
@@ -300,6 +301,19 @@ page and the ending itself say "Endings found: 2 of 5", with "A new ending!" the
 Starting again keeps the list. Dying is not an ending; only pages the author marked count, and
 only those that can be reached (`endings.ts`). Nothing is shown before the first ending is found,
 in stories with a single ending, or in the editor's play-test.
+
+### Reading comfort
+
+The reader's own settings, one for all stories on the device (`adventures.reading`):
+
+- **Text size**: 100, 115, 130 or 150 %. All sizes are in `rem`, so the whole player grows;
+  only the status bar stops at a size that fits on a phone.
+- **Easy letters**: `styles/reading.css` replaces the theme's fonts with a plain system font, more
+  spacing, and no small caps, italics or drop cap. No font file is downloaded.
+- **Read aloud** (`speech.ts`): each new page with its choices is read by the browser's own voice, then only
+  new messages. A 🔊 button in the status bar stops it or reads the page again. The voice must speak
+  the story's language; without one the setting is off and says why. Which voices exist depends on the
+  device and browser.
 
 ### Language
 
@@ -333,6 +347,7 @@ How it is put together, so styles are easy to edit by hand:
   `--button-border`, `--divider-mask`.
 - Each `theme-*.css` sets those variables under `[data-theme='name']` and may add decorations of
   its own below (the fantasy frame and drop cap, the sci-fi cut corners).
+- `reading.css` comes last and holds the reader's "easy letters", which win over any theme.
 - To add a style: copy a theme file, rename the selector, and add the name to the list in
   [themes.ts](../src/player/themes.ts).
 
