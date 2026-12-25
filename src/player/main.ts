@@ -7,7 +7,8 @@ import { applyTheme } from './themes.ts';
 /**
  * Start-up. The player gets its story from one of these places:
  *  1. embedded in the page (single-file HTML export),
- *  2. `?preview=<project>` (optionally `&page=<page>`): a project from the editor, for play-testing,
+ *  2. `?preview=<project>` (optionally `&page=<page>`, `&lang=<language>`): a project from the editor,
+ *     for play-testing,
  *  3. the `?story=` address: a folder with story.json, a story.json, or a .zip,
  *  4. otherwise it shows the library: bundled adventures plus "open a file".
  * `?theme=` overrides the story's visual style.
@@ -28,6 +29,7 @@ interface LibraryEntry {
 function play(pkg: StoryPackage, fromLibrary: boolean, preview = false): void {
   new PlayerApp(root, pkg, {
     preview,
+    language: preview ? (params.get('lang') ?? undefined) : undefined,
     // "Play from this page": the story already starts there (see loadFromProject).
     testPage: preview && params.has('page') ? pkg.story.startPage : undefined,
     theme: params.get('theme') ?? undefined,

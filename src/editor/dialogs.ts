@@ -247,7 +247,7 @@ export function openExport(ctx: EditorContext): void {
     const option = (icon: string, title: string, text: string, kind: 'html' | 'zip') =>
       h('button', { class: 'action export-option', onclick: () => void save(kind) }, h('span', { class: 'export-icon' }, icon), h('span', null, h('strong', null, title), h('small', null, text)));
     return [
-      h('h2', null, `⬇ ${t('export')}`),
+      h('h2', null, `💾 ${t('export')}`),
       ctx.problems.length > 0 && h('p', { class: 'field-note' }, `⚠️ ${t('exportHints', { n: ctx.problems.length })}`),
       h('div', { class: 'list' }, option('🌐', t('exportHtml'), t('exportHtmlText'), 'html'), option('📦', t('exportZip'), t('exportZipText'), 'zip')),
       lastBackup,
@@ -265,7 +265,7 @@ export async function openPreview(ctx: EditorContext): Promise<void> {
   if (ctx.closed) return;
   const frame = h('iframe', { class: 'preview-frame', title: t('play') });
   const load = (fromPage?: PageId) => {
-    const query = new URLSearchParams({ preview: ctx.projectId, v: String(Date.now()) });
+    const query = new URLSearchParams({ preview: ctx.projectId, lang: ctx.language, v: String(Date.now()) });
     if (fromPage) query.set('page', fromPage);
     frame.src = `index.html?${query}`;
   };

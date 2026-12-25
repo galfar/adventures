@@ -16,6 +16,8 @@ export interface PlayerOptions {
   theme?: string;
   /** Play-testing from the editor: nothing is saved, the title page is skipped, test tools appear. */
   preview?: boolean;
+  /** Language of the player's own texts; normally the story's. The editor passes the author's. */
+  language?: string;
   /** Play-testing from this page: the hero screen offers what the page asks about. */
   testPage?: PageId;
 }
@@ -53,7 +55,7 @@ export class PlayerApp {
     this.pkg = pkg;
     this.story = pkg.story;
     this.options = options;
-    this.t = translator(this.story.language);
+    this.t = translator(options.language ?? this.story.language);
     this.game = new Game(this.story);
     document.title = this.story.title;
     document.documentElement.lang = this.story.language;

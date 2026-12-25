@@ -10,7 +10,8 @@ export type Translate = (key: keyof Messages, params?: Record<string, string | n
 
 /**
  * The language of the library page: the one chosen with its language button, else the
- * browser's. (Inside an adventure the player always speaks the story's own language.)
+ * browser's. (Inside an adventure the player speaks the story's own language, except when
+ * play-testing from the editor: there it speaks the author's.)
  */
 export function libraryLanguage(): string {
   let chosen: string | null = null;

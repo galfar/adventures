@@ -297,7 +297,8 @@ in stories with a single ending, or in the editor's play-test.
 ### Language
 
 Interface texts live in [src/player/i18n/en.ts](../src/player/i18n/en.ts) and `cs.ts`. The
-player uses the story's `language`, so a Czech story gets Czech buttons. The library uses the
+player uses the story's `language`, so a Czech story gets Czech buttons. Only the editor's play-test
+uses the editor's language instead (`&lang=`), whatever the story is set to. The library uses the
 browser's language until the reader picks one with its language button; the choice is
 remembered in the browser, and adventures in that language are listed first. Adding a language is one new file and one line in `i18n/index.ts`.
 
@@ -385,7 +386,7 @@ The rest of this section describes the design; where the built part differs, it 
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ My adventure ▾   ↶ Undo  ↷ Redo        Saved ✓     ▶ Play    ⬇ Export    │
+│ My adventure ▾   ↶ Undo  ↷ Redo        Saved ✓     ▶ Play    💾 Export   │
 ├───────────────────────────────────────────────┬──────────────────────────┤
 │                                               │ Page: Forest path        │
 │   [Village] ──go to forest──▶ [Forest]        │ Picture  [choose]        │
@@ -537,7 +538,7 @@ a fight "leads nowhere" when the winner has no way on, even if losing or running
 ### Testing a story
 
 "Play" opens the real player in a frame over the editor, reading the project straight from
-IndexedDB (`index.html?preview=<project>&page=<page>`). It starts from the open page, or from
+IndexedDB (`index.html?preview=<project>&page=<page>&lang=<language>`). It starts from the open page, or from
 the start. Test games are not saved and do not touch the saved game of the real player.
 
 Two helpers cover pages that need things found elsewhere (a key from another page, a won
@@ -575,7 +576,7 @@ pages; and pages and choices no robot got to. Everything about a page opens it.
 
 ### Export and import
 
-Built. "Save as a file" (⬇ in the top bar) offers two files; both can be saved while the story
+Built. "Save as a file" (💾 in the top bar) offers two files; both can be saved while the story
 still has hints.
 
 - **ZIP**: `story.json` and the pictures the story uses. This is the backup, the file another

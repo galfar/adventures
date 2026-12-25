@@ -179,7 +179,7 @@ export class Workspace implements EditorContext {
         iconButton('🗑', t('trash'), () => openTrash(this)),
         iconButton('🕘', t('versions'), () => void openVersions(this)),
         iconButton('⚙️', t('settings'), () => openSettings(this)),
-        iconButton('⬇', t('export'), () => openExport(this)),
+        iconButton('💾', t('export'), () => openExport(this)),
         h('button', { class: 'action primary bar-play', onclick: () => void openPreview(this) }, `▶ ${t('play')}`),
       ),
       h('div', { class: 'workspace' }, this.map.element, this.panel, this.backupNote),
