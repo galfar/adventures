@@ -33,6 +33,7 @@ export const en = {
   use: 'Use',
   close: 'Close',
   menu: 'Menu',
+  journey: 'Your journey so far',
   restart: 'Start again',
   restartConfirm: 'Start again from the beginning? Your progress in this adventure will be lost.',
   toTitle: 'Back to the title page',
@@ -50,6 +51,7 @@ export const en = {
   noDamage: 'no damage',
   fightWon: 'You won the fight!',
   fightLost: 'You lost the fight…',
+  fightFled: 'You ran away.',
   next: 'Continue',
 
   // Endings

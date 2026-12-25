@@ -723,6 +723,41 @@ export class PlayerApp {
     fill();
   }
 
+  /** Everything the player has read in this game, to read again. */
+  private openJourney(): void {
+    const { t, game } = this;
+    const fightText = { win: t('fightWon'), lose: t('fightLost'), fled: t('fightFled') };
+    const dialog = openDialog('dialog journey', (d) => [
+      h('h3', null, `📜 ${t('journey')}`),
+      h(
+        'ol',
+        { class: 'journey-pages' },
+        game.journey().map((entry) => {
+          // The page may be gone when the author changed the story since.
+          const page = game.index.pages.get(entry.page);
+          const enemy = page?.combat?.enemy.name;
+          return h(
+            'li',
+            null,
+            page?.title && h('h4', null, page.title),
+            h('div', { class: 'page-text' }, Object.values(entry.texts).flatMap(renderText)),
+            (entry.fight || entry.log?.length || entry.choice) &&
+              h(
+                'ul',
+                { class: 'notices' },
+                entry.fight && h('li', { class: 'notice' }, `⚔️ ${enemy ? `${enemy}: ` : ''}${fightText[entry.fight]}`),
+                entry.log?.flatMap((line) => [line.choice && h('li', { class: 'notice-choice' }, `➤ ${line.choice}`), ...line.notices.map((n) => this.notice(n))]),
+                entry.choice && h('li', { class: 'notice-choice' }, `➤ ${entry.choice}`),
+              ),
+          );
+        }),
+      ),
+      h('div', { class: 'dialog-buttons' }, h('button', { class: 'action primary', onclick: () => d.close() }, t('close'))),
+    ]);
+    // The newest page is what the player wants to go on from.
+    dialog.scrollTop = dialog.scrollHeight;
+  }
+
   private openMenu(): void {
     const { t } = this;
     openDialog('dialog', (dialog) => [
@@ -730,6 +765,17 @@ export class PlayerApp {
       h(
         'nav',
         { class: 'actions' },
+        h(
+          'button',
+          {
+            class: 'action',
+            onclick: () => {
+              dialog.close();
+              this.openJourney();
+            },
+          },
+          `📜 ${t('journey')}`,
+        ),
         h(
           'button',
           {

@@ -30,6 +30,7 @@ export const cs: Messages = {
   use: 'Použít',
   close: 'Zavřít',
   menu: 'Nabídka',
+  journey: 'Tvoje dosavadní cesta',
   restart: 'Začít znovu',
   restartConfirm: 'Začít znovu od začátku? O dosavadní postup v tomto dobrodružství přijdeš.',
   toTitle: 'Zpět na titulní stranu',
@@ -46,6 +47,7 @@ export const cs: Messages = {
   noDamage: 'bez zranění',
   fightWon: 'Souboj je vyhraný!',
   fightLost: 'Souboj je prohraný…',
+  fightFled: 'Útěk se povedl.',
   next: 'Pokračovat',
 
   theEnd: 'Konec',

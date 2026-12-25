@@ -243,7 +243,7 @@ file written by hand does not crash the player or the editor. The editor will sh
 
 `npm test` covers professions and starting items, movement, conditions, locked and one-time
 actions, `goto` / `if` / `chance`, the fight formula, winning, losing, fleeing, items, death,
-broken links, save and continue, waiting with "Continue" after a message, the page's log, going back after death, page needs and test tools, and 300 random play-throughs of each sample adventure that must
+broken links, save and continue, waiting with "Continue" after a message, the page's log, the journey, going back after death, page needs and test tools, and 300 random play-throughs of each sample adventure that must
 all reach an ending without getting stuck.
 
 ## 4. Player (built)
@@ -263,7 +263,7 @@ allows cross-origin requests (CORS).
 
 ### Screens
 
-[src/player/app.ts](../src/player/app.ts) has three screens and two dialogs:
+[src/player/app.ts](../src/player/app.ts) has three screens and a few dialogs:
 
 - **Title page**: cover, title, author, description; "Continue" when a saved game exists, and
   "New adventure" (which asks before discarding a saved game).
@@ -273,7 +273,9 @@ allows cross-origin requests (CORS).
   text, the page's log (what happened here, with "➤" lines for the picked choices), then either the fight, the choices, or "Continue ➜" after a result. Endings and death show a closing block
   with "Play again"; after death also "Back to the last choice".
 - **Bag**: items with descriptions and bonuses, and "Use" for usable items.
-- **Menu**: start again, back to the title page, other adventures.
+- **Journey** (📜 in the menu): every page read in this game, with what happened there and the picked
+  choices, to read again.
+- **Menu**: journey, start again, back to the title page, other adventures.
 
 After every command the game is saved first and the screen is then drawn again from `view()`.
 There is no partial updating to get out of sync. Stories are small enough for this to be instant.
@@ -285,6 +287,11 @@ every command, including the middle of a fight. Reloading the page, closing the 
 Back loses nothing: the title page offers "Continue". If storage is unavailable (private
 browsing), the game still plays and only continuing later is lost. Counters added to the story
 after the save begin at their start value.
+
+The journey is part of the save (`state.journey`). It keeps the texts as they were read, because
+numbers and extra texts change later. It holds the last 200 pages; pages that only send the
+hero on are left out. Going back after death shortens it to the checkpoint. If the browser's storage is full, the
+game is saved without it.
 
 ### Endings found
 

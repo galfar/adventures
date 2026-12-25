@@ -44,8 +44,34 @@ export interface GameState {
    * The game as it was before the hero's last choice outside a fight, so that death does
    * not have to mean starting over. Missing before the first choice.
    */
-  checkpoint?: Omit<GameState, 'checkpoint'>;
+  checkpoint?: Checkpoint;
+  /**
+   * The pages the hero went through, oldest first, for reading again. The last one is the
+   * page where the hero is now. Missing in saves from older versions.
+   */
+  journey?: JourneyEntry[];
 }
+
+/** The journey only ever grows after a checkpoint, so its length is enough to return to it. */
+export type Checkpoint = Omit<GameState, 'checkpoint' | 'journey'> & { journeyLength?: number };
+
+/** One stop on the journey: a page as the player saw it, and what happened there. */
+export interface JourneyEntry {
+  page: PageId;
+  /**
+   * The texts with their numbers as they were then. The key is the place on the page
+   * (0 is the page text, then the extra texts), so a text whose number changes is kept once.
+   */
+  texts: Record<number, string>;
+  /** What happened there; filled in when the hero leaves. */
+  log?: LogEntry[];
+  fight?: 'win' | 'lose' | 'fled';
+  /** The choice that led away. */
+  choice?: string;
+}
+
+/** Only the last pages are kept, so that a very long game still fits in a save. */
+export const JOURNEY_LIMIT = 200;
 
 /** One command on the current page: the choice the player picked (if any) and what it caused. */
 export interface LogEntry {

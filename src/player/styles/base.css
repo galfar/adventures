@@ -587,6 +587,26 @@ button.card:hover {
   white-space: nowrap;
 }
 
+/* The journey: pages already read, one after another */
+.journey-pages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey-pages > li + li {
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+.journey-pages h4 {
+  margin: 0 0 0.4em;
+  font-family: var(--font-title);
+  font-size: 1.05rem;
+  color: var(--title-ink);
+}
+
 /* ---- Play-testing from the editor ---------------------------------------------- */
 
 .test-kit {

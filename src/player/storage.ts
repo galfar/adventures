@@ -41,10 +41,14 @@ export function readSave(storyId: string): GameState | undefined {
 }
 
 export function writeSave(state: GameState): void {
-  try {
-    localStorage.setItem(key(state.storyId), JSON.stringify(state));
-  } catch {
-    // Storage unavailable or full: keep playing without saving.
+  // When the storage is full, the place in the story matters more than the pages behind.
+  for (const save of [state, { ...state, journey: undefined }]) {
+    try {
+      localStorage.setItem(key(state.storyId), JSON.stringify(save));
+      return;
+    } catch {
+      // Storage unavailable or full: keep playing without saving.
+    }
   }
 }
 

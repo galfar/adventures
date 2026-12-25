@@ -18,7 +18,18 @@ import type {
 import { buildIndex, effectiveStat, fillValues, test, type StoryIndex } from './conditions.ts';
 import type { TestKit } from './needs.ts';
 import { DIE_SIDES, nextRandom, strike } from './rules.ts';
-import { isNotice, LOG_LIMIT, STATE_VERSION, type GameEvent, type GameState, type LogEntry, type Notice, type RoundLog } from './state.ts';
+import {
+  isNotice,
+  JOURNEY_LIMIT,
+  LOG_LIMIT,
+  STATE_VERSION,
+  type GameEvent,
+  type GameState,
+  type JourneyEntry,
+  type LogEntry,
+  type Notice,
+  type RoundLog,
+} from './state.ts';
 
 /** What the player chose on the "create your hero" screen. */
 export interface SetupChoice {
@@ -142,6 +153,7 @@ export class Game {
     // The story may have changed so that only the checkpoint no longer fits.
     if (saved.checkpoint && !this.fitStory(saved.checkpoint)) delete saved.checkpoint;
     this.state = saved;
+    this.startJourneyHere();
     return true;
   }
 
@@ -171,9 +183,11 @@ export class Game {
     this.remember();
     // The hero's line keeps the numbers the player saw when picking the choice.
     const label = this.fill(action.label);
+    const here = this.state.journey?.at(-1);
     this.state.done[action.id] = (this.state.done[action.id] ?? 0) + 1;
     this.emit({ kind: 'action', action: action.id });
     this.leaveTo(this.runEffects(action.effects) ?? action.target);
+    if (here && this.entered) here.choice = label;
     this.record(label);
     return true;
   }
@@ -220,6 +234,7 @@ export class Game {
     const outcome = combat.outcome;
     this.state.combat = undefined;
     this.emit({ kind: 'combatEnd', page: page.id, outcome });
+    this.noteFight(outcome);
     if (outcome === 'win') {
       this.state.won[page.id] = true;
       this.leaveTo(this.runEffects(def.onWin?.effects) ?? def.onWin?.target);
@@ -245,6 +260,7 @@ export class Game {
     if (this.index.pages.has(target)) {
       this.state.combat = undefined;
       this.emit({ kind: 'combatEnd', page: page.id, outcome: 'fled' });
+      this.noteFight('fled');
       this.leaveTo(target);
     } else if (!this.checkDeath()) {
       // Unfinished story: with nowhere to run the fight goes on, or the hero could just walk past.
@@ -273,7 +289,11 @@ export class Game {
     const { checkpoint, rng } = this.state;
     if (!checkpoint || !this.canGoBack()) return false;
     // The dice go on from where they are; otherwise the same fight would end the same way again.
-    this.state = { ...checkpoint, rng };
+    const { journeyLength = 0, ...before } = checkpoint;
+    this.state = { ...before, rng, journey: this.state.journey?.slice(0, journeyLength) };
+    this.startJourneyHere();
+    // The hero is choosing again.
+    delete this.state.journey!.at(-1)!.choice;
     return true;
   }
 
@@ -331,7 +351,7 @@ export class Game {
   view(): GameView {
     const { state, index } = this;
     const page = this.page();
-    const texts = [page.text, ...(page.extraTexts ?? []).filter((t) => test(t.when, state, index)).map((t) => t.text)].map((text) => this.fill(text));
+    const texts = Object.values(this.texts());
 
     const actions: ActionView[] = [];
     if (!state.combat && !state.over && state.moveTo === undefined) {
@@ -389,10 +409,26 @@ export class Game {
     };
   }
 
+  /** The pages so far with what happened on them, oldest first; the last one is the current page. */
+  journey(): JourneyEntry[] {
+    const entries = this.state.journey ?? [];
+    return entries.map((entry, i) => (i === entries.length - 1 ? { ...entry, log: this.state.log } : entry));
+  }
+
   // ---- Internals ------------------------------------------------------------------
 
   private fill(text: string): string {
     return fillValues(text, this.story, this.state, this.index);
+  }
+
+  /** The texts to show now, by their place on the page: 0 is the page text, then the extra texts. */
+  private texts(): Record<number, string> {
+    const page = this.page();
+    const texts: Record<number, string> = { 0: this.fill(page.text) };
+    page.extraTexts?.forEach((extra, i) => {
+      if (test(extra.when, this.state, this.index)) texts[i + 1] = this.fill(extra.text);
+    });
+    return texts;
   }
 
   private page(): Page {
@@ -412,9 +448,11 @@ export class Game {
    * fight: going back leads to before the fight, where the hero can prepare or go elsewhere.
    */
   private remember(): void {
-    const { checkpoint: _, ...now } = this.state;
+    const { checkpoint: _, journey, ...now } = this.state;
     if (now.combat || now.over || now.moveTo !== undefined) return;
-    this.state.checkpoint = structuredClone(now);
+    // Shortened only here: after a checkpoint its length must stay true.
+    if (journey && journey.length > JOURNEY_LIMIT) journey.splice(0, journey.length - JOURNEY_LIMIT);
+    this.state.checkpoint = { ...structuredClone(now), journeyLength: journey?.length };
   }
 
   private canGoBack(): boolean {
@@ -427,10 +465,24 @@ export class Game {
    */
   private record(choice?: string): void {
     const state = this.state;
+    // Texts that appeared just now join the journey; what was read before stays as it was.
+    const here = state.journey?.at(-1);
+    if (here) here.texts = { ...this.texts(), ...here.texts };
     if (state.notices.length === 0) return;
     const log = (state.log ??= []);
     log.push({ choice: this.entered ? undefined : choice, notices: [...state.notices] });
     if (log.length > LOG_LIMIT) log.splice(0, log.length - LOG_LIMIT);
+  }
+
+  private noteFight(result: JourneyEntry['fight']): void {
+    const here = this.state.journey?.at(-1);
+    if (here) here.fight = result;
+  }
+
+  /** Makes sure the journey ends on the current page (saves from older versions have none). */
+  private startJourneyHere(): void {
+    const journey = (this.state.journey ??= []);
+    if (journey.at(-1)?.page !== this.state.pageId) journey.push({ page: this.state.pageId, texts: this.texts() });
   }
 
   private emit(event: GameEvent): void {
@@ -473,7 +525,19 @@ export class Game {
     return true;
   }
 
+  /** Goes to a page and adds it to the journey. Pages that only send the hero on are not in it. */
   private enterPage(target: PageId): void {
+    const { log } = this.state;
+    this.entered = false;
+    this.walkTo(target);
+    if (!this.entered) return;
+    const journey = (this.state.journey ??= []);
+    const left = journey.at(-1);
+    if (left) left.log = log?.length ? log : undefined;
+    journey.push({ page: this.state.pageId, texts: {} });
+  }
+
+  private walkTo(target: PageId): void {
     const state = this.state;
     let next: PageId | undefined = target;
     for (let jumps = 0; next !== undefined && jumps < MAX_JUMPS; jumps++) {

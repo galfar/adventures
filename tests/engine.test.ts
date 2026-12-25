@@ -691,3 +691,62 @@ test('endings found: counted against the story as it is now', () => {
   assert.deepEqual(endingsFound(story, ['left', 'right', 'island']), { found: 3, total: 3 }, 'reached before the story changed');
   assert.equal(endingsFound(miniStory([end('only')]), ['only']), undefined, 'one ending is nothing to collect');
 });
+
+test('journey: pages as they were read, with choices and fights, shortened by going back', () => {
+  const story = miniStory([
+    {
+      id: 'inn',
+      text: 'You have {Gold} coins.',
+      extraTexts: [{ when: { type: 'hasItem', item: 'potion' }, text: 'It smells of mint.' }],
+      actions: [
+        { id: 'buy', label: 'Buy', effects: [{ type: 'changeCounter', counter: 'gold', by: -1 }, { type: 'giveItem', item: 'potion' }] },
+        { id: 'go', label: 'Go ({Gold})', target: 'gate' },
+        { id: 'trap', label: 'Trap', target: 'pit' },
+      ],
+    },
+    // Only sends the hero on, so nobody ever reads it.
+    { id: 'gate', text: 'Never seen', actions: [], onEveryVisit: [{ type: 'goto', page: 'rat' }] },
+    { id: 'rat', text: 'A rat!', actions: [{ id: 'back', label: 'Back', target: 'inn' }], combat: { enemy: { name: 'Rat', hp: 1, attack: 0, defense: 0 } } },
+    { id: 'pit', text: 'You fall.', actions: [], onEveryVisit: [{ type: 'changeStat', stat: 'hp', by: -999 }] },
+  ]);
+  const game = new Game(story);
+  game.start({}, 1);
+  game.act('buy');
+  game.act('go');
+  game.fightRound();
+  game.finishCombat();
+  game.act('back');
+  const short = () => game.journey().map((entry) => [entry.page, Object.values(entry.texts).join(' '), entry.fight, entry.choice]);
+  const before = [
+    ['inn', 'You have 3 coins. It smells of mint.', undefined, 'Go (2)'],
+    ['rat', 'A rat!', 'win', 'Back'],
+    ['inn', 'You have 2 coins. It smells of mint.', undefined, undefined],
+  ];
+  assert.deepEqual(short(), before);
+  assert.equal(game.journey()[0]!.log![0]!.choice, 'Buy');
+
+  game.act('trap');
+  assert.deepEqual(short().slice(2).map((entry) => [entry[0], entry[3]]), [['inn', 'Trap'], ['pit', undefined]]);
+  // Saved and continued, then back to before the trap.
+  const saved = JSON.parse(JSON.stringify(game.state));
+  const again = new Game(story);
+  assert.ok(again.restore(saved));
+  assert.ok(again.goBack());
+  assert.deepEqual(again.journey().map((entry) => [entry.page, entry.choice]), [['inn', 'Go (2)'], ['rat', 'Back'], ['inn', undefined]]);
+
+  // A save from before the journey existed starts one on the current page.
+  const old = JSON.parse(JSON.stringify(game.state));
+  delete old.journey;
+  delete old.checkpoint.journeyLength;
+  assert.ok(again.restore(old));
+  assert.deepEqual(again.journey().map((entry) => entry.page), ['pit']);
+  assert.ok(again.goBack());
+  assert.deepEqual(again.journey().map((entry) => entry.page), ['inn']);
+});
+
+test('journey: a very long game keeps only the last pages', () => {
+  const game = new Game(miniStory([{ id: 'a', text: 'A', actions: [{ id: 'x', label: 'X', target: 'a' }] }]));
+  game.start({}, 1);
+  for (let i = 0; i < 500; i++) game.act('x');
+  assert.ok(game.journey().length >= 200 && game.journey().length <= 201, String(game.journey().length));
+});
