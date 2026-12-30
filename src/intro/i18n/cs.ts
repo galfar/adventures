@@ -24,7 +24,7 @@ export const cs: Messages = {
   capCrown: '…a přines zpátky korunu!',
   capEnd: 'Všechno funguje v prohlížeči, nic se neinstaluje.',
 
-  bookTitle: 'Goblinská jeskyně',
+  bookTitle: 'Jeskyně goblinů',
   bookText: 'Stojíš před temnou jeskyní.',
   bookChoice1: 'Chceš-li vejít, otoč na stranu',
   bookChoice2: 'Chceš-li utéct domů, otoč na stranu',

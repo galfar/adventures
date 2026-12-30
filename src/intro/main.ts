@@ -44,7 +44,7 @@ function build(): void {
     draw();
   });
   const make = h('a', { class: 'link primary', href: 'editor.html' }, `✏️ ${t('makeOwn')}`);
-  const sample = language === 'cs' ? 'goblinska-jeskyne' : 'goblin-cave';
+  const sample = language === 'cs' ? 'jeskyne-goblinu' : 'goblin-cave';
 
   let shown = '';
   draw = () => {

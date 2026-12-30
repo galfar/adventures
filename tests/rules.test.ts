@@ -13,7 +13,7 @@ function roundTrip(rule: Rule, kind: RuleKind): Rule {
 
 test('every rule in the sample adventures survives the block editor unchanged', () => {
   let checked = 0;
-  for (const name of ['goblin-cave', 'goblinska-jeskyne', 'ztracena-stanice']) {
+  for (const name of ['goblin-cave', 'jeskyne-goblinu', 'ztracena-stanice']) {
     const url = new URL(`../public/adventures/${name}/story.json`, import.meta.url);
     const story: Story = normalizeStory(JSON.parse(readFileSync(url, 'utf8')));
     const check = (rule: Rule, kind: RuleKind, where: string) => {
@@ -122,15 +122,15 @@ test('a rule written as text reads like the story, by names', async () => {
     [
       'when picked:',
       '    if is("Thief"):',
-      '        say("Your fingers are light as a feather. The king does not even twitch.")',
+      '        say("Your fingers are as light as a feather. The king smacks his lips, mumbles something about soup and sleeps on.")',
       '        give("Crown of Oakham")',
       '        goto("Hero of Oakham")',
       '    chance(30%):',
-      '        say("You hold your breath... and it works!")',
+      '        say("You hold your breath. One step, another step, your hand on the gold... and it works!")',
       '        give("Crown of Oakham")',
       '        goto("Hero of Oakham")',
       '    else:',
-      '        say("A bone cracks under your foot. The king opens his eyes!")',
+      '        say("A bone cracks under your foot. The snoring stops. The king opens one eye, then the other!")',
       '        goto("The Goblin King")',
     ].join('\n'),
   );

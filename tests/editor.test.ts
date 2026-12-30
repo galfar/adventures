@@ -383,7 +383,7 @@ test('robots: explorers find a rare path, and only players are counted', async (
 
 test('robots finish the sample adventures and get everywhere', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const name of ['goblin-cave', 'goblinska-jeskyne', 'ztracena-stanice']) {
+  for (const name of ['goblin-cave', 'jeskyne-goblinu', 'ztracena-stanice']) {
     const story = JSON.parse(readFileSync(new URL(`../public/adventures/${name}/story.json`, import.meta.url), 'utf8'));
     const report = await robotReport(story);
     assert.deepEqual([report.stuck, report.unseenPages, report.unpickedChoices], [[], [], []], name);

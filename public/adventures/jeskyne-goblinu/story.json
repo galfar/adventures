@@ -1,0 +1,458 @@
+{
+  "format": 1,
+  "id": "sample-jeskyne-goblinu",
+  "title": "Jeskyně goblinů",
+  "author": "Ukázka z Dobrodružství",
+  "description": "Goblini ukradli zlatou korunu z Dubnice. Někdo ji musí přinést zpátky.",
+  "language": "cs",
+  "theme": "fantasy",
+  "cover": "images/village.svg",
+  "startPage": "village",
+  "hero": { "stats": { "hp": 20, "attack": 3, "defense": 2 } },
+  "professions": [
+    {
+      "id": "knight",
+      "name": "Rytíř",
+      "description": "Silný a dobře obrněný. Většinu potíží řeší mečem.",
+      "stats": { "hp": 22, "attack": 3, "defense": 3 },
+      "items": [{ "item": "sword" }],
+      "choose": { "count": 1, "from": ["potion", "torch", "rope"] }
+    },
+    {
+      "id": "thief",
+      "name": "Zloděj",
+      "description": "Tichý a hbitý. Zamčené dveře bere jako pozvánku.",
+      "stats": { "hp": 16, "attack": 2, "defense": 2 },
+      "items": [{ "item": "dagger" }],
+      "choose": { "count": 2, "from": ["potion", "torch", "rope"] }
+    },
+    {
+      "id": "wizard",
+      "name": "Čaroděj",
+      "description": "Slabý na těle, nebezpečný s holí plnou jisker.",
+      "stats": { "hp": 14, "attack": 3, "defense": 1 },
+      "items": [{ "item": "staff" }, { "item": "potion" }],
+      "choose": { "count": 1, "from": ["torch", "rope"] }
+    }
+  ],
+  "items": [
+    { "id": "sword", "name": "Meč", "description": "Dobrá ocelová čepel.", "bonus": { "attack": 1 } },
+    { "id": "dagger", "name": "Dýka", "description": "Krátká a ostrá.", "bonus": { "attack": 1 } },
+    { "id": "staff", "name": "Jiskřivá hůl", "description": "Srší z ní blesky. Radši se o ni neopírej.", "bonus": { "attack": 2 } },
+    { "id": "shield", "name": "Dřevěný štít", "description": "Poškrábaný, ale vydrží.", "bonus": { "defense": 1 } },
+    {
+      "id": "potion",
+      "name": "Léčivý lektvar",
+      "description": "Chutná po mátě. Vyléčí 8 životů.",
+      "use": { "effects": [{ "type": "changeStat", "stat": "hp", "by": 8 }] }
+    },
+    { "id": "torch", "name": "Pochodeň", "description": "Světlo do tmavých míst. Voní po smůle." },
+    { "id": "rope", "name": "Lano", "description": "Deset metrů pevného lana." },
+    { "id": "key", "name": "Rezavý klíč", "description": "Vlkovi k ničemu nebyl. Něco určitě odemyká." },
+    { "id": "amulet", "name": "Stříbrný amulet", "description": "Příjemně hřeje a chrání tě.", "bonus": { "defense": 1 } },
+    { "id": "crown", "name": "Koruna z Dubnice", "description": "Těžká, zlatá a konečně nalezená." }
+  ],
+  "counters": [{ "id": "gold", "name": "Zlato", "start": 5, "min": 0, "show": true, "icon": "💰" }],
+  "pages": [
+    {
+      "id": "village",
+      "title": "Dubnice",
+      "image": "images/village.svg",
+      "text": "Dnes v noci v Dubnici nikdo nespal. Dveře radnice visí na jednom pantu a přes náves vedou malé zablácené stopy. O půlnoci přišli goblini a odnesli zlatou korunu.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "visited", "page": "forest" } },
+          "text": "Starý starosta ti stiskne ruku. „Ta koruna je tu už tři sta let,“ řekne tiše. „Přines ji zpátky a celá vesnice si bude pamatovat tvé jméno.“"
+        },
+        {
+          "when": { "type": "visited", "page": "forest" },
+          "text": "Když se vrátíš, lidé se seběhnou k oknům. Pak si všimnou, že máš prázdné ruce, a záclony se zase zatáhnou. Koruna je pořád pryč."
+        }
+      ],
+      "actions": [
+        { "id": "village-shop", "label": "Zajít za obchodníkem", "target": "shop" },
+        { "id": "village-forest", "label": "Vydat se stezkou do lesa", "target": "forest" }
+      ],
+      "pos": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "shop",
+      "title": "Obchodník",
+      "text": "Nade dveřmi cinkne zvonek. Obchod voní kůží, svíčkami a sýrem a od stropu visí tolik věcí, že musíš sklonit hlavu.\n\nKulatý muž za pultem si mne ruce. „Štíty, lektvary, to nejlepší v Dubnici! Samozřejmě jen za zlato.“",
+      "extraTexts": [
+        {
+          "when": { "type": "did", "action": "shop-shield" },
+          "text": "Na stěně, kde visel tvůj štít, zůstalo světlé kulaté místo."
+        }
+      ],
+      "actions": [
+        {
+          "id": "shop-shield",
+          "label": "Koupit dřevěný štít (8 zlatých)",
+          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 8 },
+          "lockedHint": "Potřebuješ 8 zlatých.",
+          "once": true,
+          "effects": [
+            { "type": "changeCounter", "counter": "gold", "by": -8 },
+            { "type": "giveItem", "item": "shield" }
+          ]
+        },
+        {
+          "id": "shop-potion",
+          "label": "Koupit léčivý lektvar (4 zlaté)",
+          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 4 },
+          "lockedHint": "Potřebuješ 4 zlaté.",
+          "effects": [
+            { "type": "changeCounter", "counter": "gold", "by": -4 },
+            { "type": "giveItem", "item": "potion" }
+          ]
+        },
+        {
+          "id": "shop-ask",
+          "label": "Viděl jste ty gobliny?",
+          "once": true,
+          "effects": [
+            { "type": "message", "text": "Obchodník: Jestli jsem je viděl? Ukradli mi nejlepší lampu! Bydlí v jeskyni nahoře v kopcích. Je tam tma jako v pytli, tak si vezmi světlo, jestli nějaké máš." }
+          ]
+        },
+        {
+          "id": "shop-ask-more",
+          "label": "Ještě něco, co se hodí vědět?",
+          "when": { "type": "did", "action": "shop-ask" },
+          "once": true,
+          "effects": [
+            { "type": "message", "text": "Obchodník: Jejich král prý spí jako dřevo. Tichý zloděj by mu tu korunu sundal přímo z hlavy. Každý jiný by potřeboval pořádné štěstí." }
+          ]
+        },
+        { "id": "shop-leave", "label": "Vrátit se na náves", "target": "village" }
+      ],
+      "pos": { "x": -340, "y": 0 }
+    },
+    {
+      "id": "forest",
+      "title": "Lesní stezka",
+      "image": "images/forest.svg",
+      "text": "Stezka se vine mezi duby tak starými, že se jejich větve drží nad tvou hlavou za ruce. Je tu šero a vzduch voní mokrým mechem. Malé stopy vedou na sever, ke kopcům. Jeden z goblinů za sebou táhl něco těžkého.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "won", "page": "wolf" } },
+          "text": "V křoví vedle cesty něco šustí. Když se zastavíš, přestane to."
+        },
+        {
+          "when": { "type": "won", "page": "wolf" },
+          "text": "V křoví je teď ticho. Začal tam zpívat kos."
+        }
+      ],
+      "onFirstVisit": [
+        { "type": "message", "text": "V blátě leží malý váček a cinkají v něm mince. Někdo měl hodně naspěch." },
+        { "type": "changeCounter", "counter": "gold", "by": 4 }
+      ],
+      "actions": [
+        { "id": "forest-cave", "label": "Jít na sever ke kopcům", "target": "cave-mouth" },
+        {
+          "id": "forest-bushes",
+          "label": "Nakouknout do křoví",
+          "target": "wolf",
+          "when": { "type": "not", "cond": { "type": "won", "page": "wolf" } }
+        },
+        { "id": "forest-village", "label": "Vrátit se do vesnice", "target": "village" }
+      ],
+      "pos": { "x": 0, "y": 220 }
+    },
+    {
+      "id": "wolf",
+      "title": "Vlk",
+      "text": "Za křovím leží vyvrácený dub. Pod jeho kořeny si někdo vyhrabal doupě a kolem se povalují bílé kosti.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "won", "page": "wolf" } },
+          "text": "Šustění utichne. Z listí na tebe hledí dvě žluté oči. Pak vyskočí šedý vlk, tak hubený, že mu spočítáš žebra. Má hlad a ty voníš jako večeře."
+        },
+        {
+          "when": { "type": "won", "page": "wolf" },
+          "text": "Doupě je prázdné. Na trní zůstalo jen pár chomáčů šedé srsti."
+        }
+      ],
+      "combat": {
+        "enemy": { "name": "Šedý vlk", "hp": 7, "attack": 2, "defense": 0 },
+        "onWin": {
+          "effects": [
+            { "type": "message", "text": "Mezi kostmi v doupěti se něco leskne. Je to klíč, na jednom konci ožvýkaný." },
+            { "type": "giveItem", "item": "key" }
+          ]
+        },
+        "flee": { "target": "forest", "effects": [{ "type": "changeStat", "stat": "hp", "by": -2 }] }
+      },
+      "actions": [{ "id": "wolf-back", "label": "Vrátit se na stezku", "target": "forest" }],
+      "pos": { "x": 340, "y": 220 }
+    },
+    {
+      "id": "cave-mouth",
+      "title": "Jeskyně",
+      "image": "images/cave.svg",
+      "text": "Ve svahu se otvírá černá díra, jako by kopec zrovna zíval. Táhne z ní chlad a kouř. Stopy vedou dovnitř. Zpátky nevede žádná.\n\nDva kroky za vchodem končí denní světlo.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "hasItem", "item": "torch" } },
+          "text": "Nemáš s sebou žádné světlo. Zbývá jen spolehnout se na vlastní ruce."
+        },
+        {
+          "when": { "type": "profession", "profession": "wizard" },
+          "text": "I jiskry na tvé holi pohasnou, jako by se bály."
+        }
+      ],
+      "actions": [
+        {
+          "id": "cave-torch",
+          "label": "Zapálit pochodeň a vejít",
+          "target": "tunnel",
+          "when": { "type": "hasItem", "item": "torch" }
+        },
+        {
+          "id": "cave-dark",
+          "label": "Šátrat dovnitř potmě",
+          "target": "tunnel",
+          "effects": [
+            {
+              "type": "chance",
+              "percent": 50,
+              "then": [
+                { "type": "message", "text": "Zakopneš o kámen a praštíš se do hlavy. Někde ve tmě se něco zachichotá." },
+                { "type": "changeStat", "stat": "hp", "by": -3 }
+              ]
+            }
+          ]
+        },
+        { "id": "cave-back", "label": "Vrátit se do lesa", "target": "forest" }
+      ],
+      "pos": { "x": 0, "y": 440 }
+    },
+    {
+      "id": "tunnel",
+      "title": "Rozcestí",
+      "text": "Chodba se dělí na dvě. Ze stropu kape voda a každá kapka se dlouho rozléhá. Zleva jde jen ticho a studený průvan.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "won", "page": "guard" } },
+          "text": "Zprava slyšíš chrochtání a cinkání kovu. Někdo si tam brouká, a moc mu to nejde."
+        },
+        {
+          "when": { "type": "won", "page": "guard" },
+          "text": "Vpravo už jen praská oheň. Nikdo si nebrouká."
+        },
+        {
+          "when": { "type": "did", "action": "cave-torch" },
+          "text": "Ve světle pochodně vidíš na levé stěně vyškrábaný obrázek: panáček padá do díry. Někdo mu nakreslil překvapený obličej."
+        },
+        {
+          "when": { "type": "not", "cond": { "type": "did", "action": "cave-torch" } },
+          "text": "Je taková tma, že si nevidíš ani na ruku. Na levé stěně nahmatáš vyškrábané čáry. Je to obrázek? Varování? Těžko říct."
+        }
+      ],
+      "actions": [
+        { "id": "tunnel-left", "label": "Jít doleva", "target": "pit" },
+        { "id": "tunnel-right", "label": "Jít doprava", "target": "guard" },
+        { "id": "tunnel-out", "label": "Opustit jeskyni", "target": "cave-mouth" }
+      ],
+      "pos": { "x": 0, "y": 660 }
+    },
+    {
+      "id": "pit",
+      "title": "Propast",
+      "text": "Ještě jeden krok a nebylo by kam šlápnout. Stojíš na okraji hluboké propasti. Kopneš dolů kamínek a počítáš: jedna, dvě, tři... ťuk.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "visited", "page": "pit-bottom" } },
+          "text": "Daleko dole se něco třpytí."
+        },
+        {
+          "when": { "type": "visited", "page": "pit-bottom" },
+          "text": "Přes okraj visí tvoje lano a lehce se houpe."
+        }
+      ],
+      "actions": [
+        {
+          "id": "pit-climb",
+          "label": "Spustit se dolů po laně",
+          "target": "pit-bottom",
+          "when": { "type": "hasItem", "item": "rope" },
+          "lockedHint": "Je to příliš hluboko, bez lana to nejde."
+        },
+        { "id": "pit-back", "label": "Vrátit se na rozcestí", "target": "tunnel" }
+      ],
+      "pos": { "x": -340, "y": 660 }
+    },
+    {
+      "id": "pit-bottom",
+      "title": "Dno propasti",
+      "image": "images/treasure.svg",
+      "text": "Stojíš mezi starými kostmi a rozbitými sudy. Okraj propasti je jen šedá skvrna vysoko nad tebou, malá jako mince. V rohu stojí železná truhla.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "or", "any": [{ "type": "did", "action": "chest-key" }, { "type": "did", "action": "chest-pick" }] } },
+          "text": "Zámek má velký jako pěst a celý zrezivělý. Na víku jsou otisky zubů. Goblini zjevně zkusili všechno, co je napadlo."
+        },
+        {
+          "when": { "type": "or", "any": [{ "type": "did", "action": "chest-key" }, { "type": "did", "action": "chest-pick" }] },
+          "text": "Truhla je otevřená a prázdná. Už se do ní stěhuje pavouk."
+        }
+      ],
+      "onFirstVisit": [
+        { "type": "message", "text": "Tak tohle se třpytilo! Po celé zemi se válejí mince." },
+        { "type": "changeCounter", "counter": "gold", "by": 10 }
+      ],
+      "actions": [
+        {
+          "id": "chest-key",
+          "label": "Otevřít truhlu rezavým klíčem",
+          "when": {
+            "type": "and",
+            "all": [{ "type": "hasItem", "item": "key" }, { "type": "not", "cond": { "type": "did", "action": "chest-pick" } }]
+          },
+          "once": true,
+          "effects": [
+            { "type": "message", "text": "Klíč v zámku zaskřípe a víko odskočí. Na kousku modrého sametu leží stříbrný amulet." },
+            { "type": "takeItem", "item": "key" },
+            { "type": "giveItem", "item": "amulet" }
+          ]
+        },
+        {
+          "id": "chest-pick",
+          "label": "Otevřít zámek paklíčem",
+          "when": {
+            "type": "and",
+            "all": [
+              { "type": "profession", "profession": "thief" },
+              { "type": "not", "cond": { "type": "did", "action": "chest-key" } }
+            ]
+          },
+          "once": true,
+          "effects": [
+            { "type": "message", "text": "Kousek doleva, kousek nahoru... cvak. Na kousku modrého sametu leží stříbrný amulet." },
+            { "type": "giveItem", "item": "amulet" }
+          ]
+        },
+        { "id": "pit-up", "label": "Vylézt zpátky nahoru", "target": "pit" }
+      ],
+      "pos": { "x": -680, "y": 660 }
+    },
+    {
+      "id": "guard",
+      "title": "Strážce",
+      "image": "images/goblin.svg",
+      "text": "Chodba ústí do malé jeskyně černé od sazí. Uprostřed hoří ohýnek a na stěnu někdo nakreslil uhlem korunu.",
+      "extraTexts": [
+        {
+          "when": { "type": "not", "cond": { "type": "won", "page": "guard" } },
+          "text": "U ohýnku sedí goblin a na špičce rezavého kopí si opéká houbu. Podívá se na tebe. Podívá se na houbu. Pak večeři upustí a zaječí: „ZLODĚJ! V naší jeskyni je zloděj!“"
+        },
+        {
+          "when": { "type": "won", "page": "guard" },
+          "text": "Strážce leží u ohně vedle spálené houby. Cesta hlouběji je volná a ze tmy se ozývá zvuk, jako když pila řeže dřevo. Někdo tam chrápe."
+        }
+      ],
+      "combat": {
+        "enemy": { "name": "Gobliní strážce", "image": "images/goblin.svg", "hp": 10, "attack": 3, "defense": 1 },
+        "onWin": { "effects": [{ "type": "changeCounter", "counter": "gold", "by": 3 }] },
+        "flee": { "target": "tunnel", "effects": [{ "type": "changeStat", "stat": "hp", "by": -2 }] }
+      },
+      "actions": [
+        { "id": "guard-on", "label": "Jít hlouběji do jeskyně", "target": "hall" },
+        { "id": "guard-back", "label": "Vrátit se na rozcestí", "target": "tunnel" }
+      ],
+      "pos": { "x": 340, "y": 660 }
+    },
+    {
+      "id": "hall",
+      "title": "Trůnní síň",
+      "text": "Síň je velká jako kostel a páchne starou polévkou. Podél stěn se vrší kradené věci: hrnce, boty, zvon, něčí domovní dveře.\n\nUprostřed na trůnu z kostí chrápe král goblinů. S každým nádechem mu koruna z Dubnice sklouzne o kousek níž na nos.",
+      "extraTexts": [
+        {
+          "when": { "type": "profession", "profession": "thief" },
+          "text": "Počítáš jeho dech. Nádech, výdech, pauza. Ta pauza je dost dlouhá."
+        },
+        {
+          "when": { "type": "profession", "profession": "knight" },
+          "text": "Brnění ti při každém kroku vrže. Potichu to půjde těžko."
+        }
+      ],
+      "actions": [
+        {
+          "id": "hall-sneak",
+          "label": "Připlížit se a vzít korunu",
+          "effects": [
+            {
+              "type": "if",
+              "when": { "type": "profession", "profession": "thief" },
+              "then": [
+                { "type": "message", "text": "Tvoje prsty jsou lehké jako pírko. Král mlaskne, zamumlá něco o polévce a spí dál." },
+                { "type": "giveItem", "item": "crown" },
+                { "type": "goto", "page": "victory" }
+              ]
+            },
+            {
+              "type": "chance",
+              "percent": 30,
+              "then": [
+                { "type": "message", "text": "Zadržíš dech. Krok, další krok, ruka na zlatě... a povede se to!" },
+                { "type": "giveItem", "item": "crown" },
+                { "type": "goto", "page": "victory" }
+              ],
+              "else": [
+                { "type": "message", "text": "Pod nohou ti křupne kost. Chrápání ustane. Král otevře jedno oko a pak druhé!" },
+                { "type": "goto", "page": "king" }
+              ]
+            }
+          ]
+        },
+        { "id": "hall-fight", "label": "Vyzvat krále goblinů na souboj", "target": "king" },
+        { "id": "hall-back", "label": "Tiše se vrátit", "target": "guard" }
+      ],
+      "pos": { "x": 340, "y": 880 }
+    },
+    {
+      "id": "king",
+      "title": "Král goblinů",
+      "image": "images/goblin.svg",
+      "text": "Král goblinů vstává z trůnu a chvíli trvá, než se postaví celý. Je dvakrát větší než strážce. Posune si korunu zpátky na čelo a zvedne kyj tlustý jako strom.\n\n„MOJE!“ zavrčí a kosti na podlaze se roztřesou.",
+      "combat": {
+        "enemy": { "name": "Král goblinů", "image": "images/goblin.svg", "hp": 16, "attack": 4, "defense": 2 },
+        "onWin": { "effects": [{ "type": "giveItem", "item": "crown" }], "target": "victory" },
+        "onLose": { "target": "captured" }
+      },
+      "actions": [],
+      "pos": { "x": 680, "y": 880 }
+    },
+    {
+      "id": "victory",
+      "title": "Hrdina Dubnice",
+      "image": "images/village.svg",
+      "text": "Vyjdeš z jeskyně s korunou pod paží a čerstvý vzduch ještě nikdy nevoněl tak krásně.\n\nVečer svítí po celé návsi lucerny. Pekař přinese medové koláče, někdo hraje na housle a starosta ti tiskne ruku, až to bolí.",
+      "extraTexts": [
+        {
+          "when": { "type": "won", "page": "king" },
+          "text": "Děti chtějí o tom souboji slyšet znovu a znovu. S každým vyprávěním je král goblinů o kousek větší."
+        },
+        {
+          "when": { "type": "not", "cond": { "type": "won", "page": "king" } },
+          "text": "Pozdě v noci se z kopců ozve vzteklý řev. Král goblinů se probudil a podrbal se na hlavě."
+        },
+        {
+          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 15 },
+          "text": "A za svoje zlato si koupíš domek u návsi. Má velmi pevné dveře."
+        }
+      ],
+      "actions": [],
+      "ending": "victory",
+      "pos": { "x": 680, "y": 1100 }
+    },
+    {
+      "id": "captured",
+      "title": "V kleci",
+      "text": "Probudíš se v kleci z kostí a v hlavě ti zvoní. Goblini tancují kolem ohně a zpívají, každý jinak falešně. Král má na hlavě korunu. A na nohou tvoje boty.\n\nMalý goblin ti mezi kostmi prostrčí misku polévky. Je studená a něco se v ní hýbe.\n\nMožná to zítra zkusí někdo jiný.",
+      "actions": [],
+      "ending": "defeat",
+      "pos": { "x": 1020, "y": 880 }
+    }
+  ]
+}

@@ -40,7 +40,7 @@ function fightToTheEnd(game: Game): 'win' | 'lose' {
 }
 
 test('sample stories have no problems', () => {
-  for (const name of ['goblin-cave', 'goblinska-jeskyne', 'ztracena-stanice']) {
+  for (const name of ['goblin-cave', 'jeskyne-goblinu', 'ztracena-stanice']) {
     assert.deepEqual(validateStory(loadSample(name)), [], name);
   }
 });
@@ -590,7 +590,7 @@ test('a counter added to the story after the save begins at its start value', ()
 });
 
 test('random play-throughs of the samples never crash or get stuck', () => {
-  for (const name of ['goblin-cave', 'goblinska-jeskyne', 'ztracena-stanice']) {
+  for (const name of ['goblin-cave', 'jeskyne-goblinu', 'ztracena-stanice']) {
     const story = loadSample(name);
     const endings = new Set<string>();
     for (let seed = 1; seed <= 300; seed++) {
