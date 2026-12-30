@@ -43,7 +43,7 @@ export function effectiveStat(state: GameState, index: StoryIndex, stat: StatNam
   return value;
 }
 
-function valueOf(value: Value, state: GameState, index: StoryIndex): number {
+export function valueOf(value: Value, state: GameState, index: StoryIndex): number {
   if (typeof value === 'number') return value;
   if ('stat' in value) return effectiveStat(state, index, value.stat);
   if ('counter' in value) return state.counters[value.counter] ?? 0;

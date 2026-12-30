@@ -1,7 +1,7 @@
 import { Game, type CombatView, type GameView } from '../shared/engine/game.ts';
 import { pageNeeds, type TestKit } from '../shared/engine/needs.ts';
 import type { Notice, StrikeLog } from '../shared/engine/state.ts';
-import type { CounterId, Effect, ItemId, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
+import type { CounterId, Effect, ItemId, NamedValue, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
 import { confirmDialog, h, openDialog, renderText } from '../shared/dom.ts';
 import { newItems, panelFits, readBag, writeBag } from './bag.ts';
 import { translator, type Translate } from './i18n/index.ts';
@@ -447,7 +447,8 @@ export class PlayerApp {
             { class: 'notices' },
             view.log.flatMap((entry) => [
               entry.choice !== undefined && h('li', { class: 'notice-choice' }, `➤ ${entry.choice}`),
-              ...entry.notices.map((n) => this.notice(n)),
+              // Only a die rolled just now rolls on the screen.
+              ...entry.notices.map((n) => this.notice(n, view.notices.includes(n))),
             ]),
           ),
         view.combat && this.combat(view, view.combat),
@@ -567,7 +568,31 @@ export class PlayerApp {
     return h('span', { class: `bar bar-${kind}` }, fill);
   }
 
-  private notice(notice: Notice): HTMLElement {
+  /** A dice check with its whole sum: "4 + 3 ⚔️ Attack = 7, you need 8. Not enough." */
+  private diceCheck(check: Extract<Notice, { kind: 'diceCheck' }>, fresh: boolean): HTMLElement {
+    const { t } = this;
+    const { roll, add, bonus, need, success } = check;
+    return h(
+      'li',
+      { class: `notice dice-check notice-${success ? 'good' : 'bad'}` },
+      h('span', { 'aria-hidden': 'true' }, '🎲'),
+      h('span', { class: fresh ? 'die' : 'die still' }, roll),
+      add && h('span', null, `${bonus < 0 ? '−' : '+'} ${[Math.abs(bonus), this.valueName(add)].join(' ').trim()} = `, h('strong', null, roll + bonus)),
+      h('span', null, `(${t('checkNeed', { need })})`),
+      h('strong', { class: 'dice-result' }, t(success ? 'checkSuccess' : 'checkFail')),
+    );
+  }
+
+  private valueName(value: NamedValue): string {
+    // A story written by hand may have a plain number here: it has no name.
+    if (typeof value !== 'object') return '';
+    if ('stat' in value) return `${{ hp: '❤️', maxHp: '❤️', attack: '⚔️', defense: '🛡️' }[value.stat] ?? ''} ${this.t(value.stat)}`.trim();
+    if ('itemCount' in value) return this.game.index.items.get(value.itemCount)?.name ?? '';
+    const def = this.game.index.counters.get(value.counter);
+    return `${def?.icon ?? ''} ${def?.name ?? ''}`.trim();
+  }
+
+  private notice(notice: Notice, fresh = false): HTMLElement {
     const { t } = this;
     const index = this.game.index;
     const signed = (n: number) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -595,6 +620,8 @@ export class PlayerApp {
         tone = notice.by > 0 ? 'good' : 'bad';
         break;
       }
+      case 'diceCheck':
+        return this.diceCheck(notice, fresh);
       case 'message':
         text = notice.text;
         break;

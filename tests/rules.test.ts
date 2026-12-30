@@ -157,3 +157,20 @@ test('a rule written as text reads like the story, by names', async () => {
   assert.equal(ruleToText({}, 'choice', names), '');
   assert.equal(ruleToText({ effects: [{ type: 'sound', file: 'x' } as unknown as Effect] }, 'effects', names), '# ? {"type":"sound","file":"x"}');
 });
+
+test('dice checks: blocks and back, as text, and what they refer to', async () => {
+  const { ruleToText } = await import('../src/editor/rules/text.ts');
+  const checks: Effect[] = [
+    { type: 'diceCheck', add: { stat: 'attack' }, need: 8, then: [{ type: 'message', text: 'Yes' }], else: [{ type: 'goto', page: 'pit' }] },
+    { type: 'diceCheck', add: { counter: 'luck' }, need: 5, then: [] },
+    { type: 'diceCheck', need: 4, then: [{ type: 'diceCheck', add: { itemCount: 'rope' }, need: 2, then: [] }] },
+    { type: 'diceCheck', add: 2, need: 4, then: [] } as unknown as Effect,
+  ];
+  for (const effect of checks) assert.deepEqual(roundTrip({ effects: [effect] }, 'effects'), { effects: [effect] });
+  const refs = ruleRefs({ effects: checks });
+  assert.deepEqual([[...refs.counters], [...refs.items], [...refs.pages]], [['luck'], ['rope'], ['pit']]);
+  const name = (id: string) => id;
+  const names = { item: name, page: name, action: name, counter: name, profession: name };
+  assert.equal(ruleToText({ effects: checks.slice(0, 1) }, 'effects', names), 'if die + attack >= 8:\n    say("Yes")\nelse:\n    goto("pit")');
+  assert.equal(ruleToText({ effects: checks.slice(1, 2) }, 'effects', names), 'if die + luck >= 5:\n    pass');
+});

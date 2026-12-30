@@ -189,6 +189,7 @@ export function findUses(story: Story, thing: Thing): Hit[] {
         else if (effect.type === 'takeItem' && isItem(effect.item)) uses.add('take');
         else if ((effect.type === 'changeCounter' || effect.type === 'setCounter') && isCounter(effect.counter)) uses.add('change');
         else if (effect.type === 'if') ask(effect.when);
+        else if (effect.type === 'diceCheck' && isIt(effect.add)) uses.add('ask');
         else if (effect.type === 'message' && shows(effect.text)) uses.add('show');
       });
       add(where, uses);

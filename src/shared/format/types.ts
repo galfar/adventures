@@ -172,6 +172,9 @@ export type Value =
   | { counter: CounterId }
   | { itemCount: ItemId };
 
+/** A value that has a name, so it can be shown to the player ("+ 3 Attack"). */
+export type NamedValue = Exclude<Value, number>;
+
 export type CompareOp = '<' | '<=' | '=' | '!=' | '>=' | '>';
 
 export type Condition =
@@ -199,4 +202,6 @@ export type Effect =
   | { type: 'goto'; page: PageId }
   | { type: 'if'; when: Condition; then: Effect[]; else?: Effect[] }
   /** Luck: runs `then` with the given probability (0-100), otherwise `else`. */
-  | { type: 'chance'; percent: number; then: Effect[]; else?: Effect[] };
+  | { type: 'chance'; percent: number; then: Effect[]; else?: Effect[] }
+  /** A dice check the player sees: one die plus `add` must reach `need` for `then`, otherwise `else`. */
+  | { type: 'diceCheck'; add?: NamedValue; need: number; then: Effect[]; else?: Effect[] };

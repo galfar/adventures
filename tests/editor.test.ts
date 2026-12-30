@@ -400,3 +400,11 @@ test('new items and counters get their own ids and sensible defaults', () => {
   assert.deepEqual(gold, { id: gold.id, name: 'Gold', start: 5, min: 0, show: true });
   assert.equal(addCounter(doc, 'Temperature', -5).min, undefined);
 });
+
+test('find uses: a dice check asks about what it adds', async () => {
+  const { findUses } = await import('../src/editor/find.ts');
+  const { story } = newDoc();
+  story.counters = [{ id: 'luck', name: 'Luck', start: 1 }];
+  story.pages[0]!.onFirstVisit = [{ type: 'diceCheck', add: { counter: 'luck' }, need: 4, then: [] }];
+  assert.deepEqual(findUses(story, { kind: 'counter', id: 'luck' }).map((hit) => [hit.place, hit.uses]), [['firstVisit', ['ask']]]);
+});

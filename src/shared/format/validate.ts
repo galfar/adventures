@@ -96,11 +96,11 @@ export function normalizeStory(raw: unknown): Story {
   return story;
 }
 
-/** Calls `visit` for every effect in the list, including the ones nested in if/chance. */
+/** Calls `visit` for every effect in the list, including the ones nested in if/chance/diceCheck. */
 export function forEachEffect(effects: Effect[] | undefined, visit: (effect: Effect) => void): void {
   for (const effect of effects ?? []) {
     visit(effect);
-    if (effect.type === 'if' || effect.type === 'chance') {
+    if (effect.type === 'if' || effect.type === 'chance' || effect.type === 'diceCheck') {
       forEachEffect(effect.then, visit);
       forEachEffect(effect.else, visit);
     }
@@ -197,6 +197,7 @@ export function validateStory(story: Story): Problem[] {
     for (const effect of effects) {
       if (effect.type === 'giveItem' || effect.type === 'takeItem') checkItem(effect.item, place);
       if (effect.type === 'changeCounter' || effect.type === 'setCounter') checkCounter(effect.counter, place);
+      if (effect.type === 'diceCheck' && effect.add) checkValue(effect.add, place);
     }
   };
   const checkTexts = (texts: (string | undefined)[], effects: Effect[], place: Place) => {

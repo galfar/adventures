@@ -364,6 +364,22 @@ p {
   border-left-color: var(--bad);
 }
 
+.dice-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notice-good > .dice-result {
+  color: var(--good);
+}
+
+.notice-bad > .dice-result {
+  color: var(--bad);
+}
+
 /* What the hero picked on this page ("➤ Who are you?"), so a conversation reads in turns. */
 .notice-choice {
   margin-top: 0.4rem;
@@ -536,6 +552,11 @@ p {
   border: 2px solid var(--die-ink);
   border-radius: 0.4rem;
   animation: die-roll 0.45s ease-out;
+}
+
+/* Rolled earlier: it only shows the number. */
+.die.still {
+  animation: none;
 }
 
 @keyframes die-roll {

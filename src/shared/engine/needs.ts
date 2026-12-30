@@ -86,7 +86,9 @@ export function pageNeeds(story: Story, pageId: PageId): PageNeeds {
         condition(effect.when);
         effects(effect.then);
         effects(effect.else);
-      } else if (effect.type === 'chance') {
+      } else if (effect.type === 'chance' || effect.type === 'diceCheck') {
+        // The author may want to try the check with a stronger or a weaker hero.
+        if (effect.type === 'diceCheck' && effect.add) ref(effect.add, undefined);
         effects(effect.then);
         effects(effect.else);
       }

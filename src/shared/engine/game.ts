@@ -15,7 +15,7 @@ import type {
   StatName,
   Story,
 } from '../format/types.ts';
-import { buildIndex, effectiveStat, fillValues, test, type StoryIndex } from './conditions.ts';
+import { buildIndex, effectiveStat, fillValues, test, valueOf, type StoryIndex } from './conditions.ts';
 import type { TestKit } from './needs.ts';
 import { DIE_SIDES, nextRandom, strike } from './rules.ts';
 import {
@@ -508,12 +508,12 @@ export class Game {
   /**
    * After a command's effects: the hero may have died, or moves on to another page.
    * When the effects told the player something ("You hold your breath... and it
-   * works!"), the move waits for `moveOn()`, so that text is read on this page.
+   * works!") or rolled a die, the move waits for `moveOn()`, so that text is read on this page.
    */
   private leaveTo(target: PageId | undefined): void {
     if (this.checkDeath()) return;
     if (target === undefined) return;
-    if (this.state.notices.some((n) => n.kind === 'message')) this.state.moveTo = target;
+    if (this.state.notices.some((n) => n.kind === 'message' || n.kind === 'diceCheck')) this.state.moveTo = target;
     else this.enterPage(target);
   }
 
@@ -609,6 +609,14 @@ export class Game {
         const { value, seed } = nextRandom(state.rng);
         state.rng = seed;
         return this.runEffects(value * 100 < effect.percent ? effect.then : effect.else);
+      }
+      case 'diceCheck': {
+        const roll = this.rollDie();
+        const { add, need } = effect;
+        const bonus = add ? valueOf(add, state, this.index) : 0;
+        const success = roll + bonus >= need;
+        this.emit({ kind: 'diceCheck', roll, add, bonus, need, success });
+        return this.runEffects(success ? effect.then : effect.else);
       }
       default:
         // An effect from a newer version of the format (e.g. a sound): skip it.

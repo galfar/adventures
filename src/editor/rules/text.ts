@@ -119,8 +119,14 @@ class Writer {
       case 'goto':
         return [`goto(${this.ref(this.names.page, effect.page)})`];
       case 'if':
-      case 'chance': {
-        const head = effect.type === 'if' ? `if ${this.condition(effect.when)}:` : `chance(${effect.percent}%):`;
+      case 'chance':
+      case 'diceCheck': {
+        const head =
+          effect.type === 'if'
+            ? `if ${this.condition(effect.when)}:`
+            : effect.type === 'chance'
+              ? `chance(${effect.percent}%):`
+              : `if die${effect.add ? ` + ${this.value(effect.add)}` : ''} >= ${effect.need}:`;
         const lines = [head, ...nested(effect.then)];
         if (effect.else?.length) lines.push('else:', ...nested(effect.else));
         return lines;

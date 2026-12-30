@@ -1,4 +1,4 @@
-import type { CompareOp, Condition, Effect, Value } from '../../shared/format/types.ts';
+import type { CompareOp, Condition, Effect, NamedValue, Value } from '../../shared/format/types.ts';
 import { forEachCondition, forEachEffect } from '../../shared/format/validate.ts';
 
 /**
@@ -50,13 +50,13 @@ function inputs(entries: Record<string, BlockState | undefined>): Record<string,
 // ---- Conditions ---------------------------------------------------------------------
 
 /** How the left side of a comparison is written in the block's drop-down list. */
-function encodeValue(value: Exclude<Value, number>): string {
+function encodeValue(value: NamedValue): string {
   if ('stat' in value) return `stat:${value.stat}`;
   if ('counter' in value) return `counter:${value.counter}`;
   return `item:${value.itemCount}`;
 }
 
-function decodeValue(text: string): Value {
+function decodeValue(text: string): NamedValue {
   const [kind, id = ''] = [text.slice(0, text.indexOf(':')), text.slice(text.indexOf(':') + 1)];
   if (kind === 'stat') return { stat: id as 'hp' };
   if (kind === 'counter') return { counter: id };
@@ -177,6 +177,14 @@ function effectToBlock(effect: Effect): BlockState {
         fields: { PERCENT: effect.percent },
         inputs: inputs({ THEN: effectsToBlocks(effect.then), ELSE: effectsToBlocks(effect.else) }),
       };
+    case 'diceCheck':
+      // Only a story written by hand can add a plain number; the block has no place for it.
+      if (typeof effect.add === 'number') return { type: 'fx_unknown', data: JSON.stringify(effect) };
+      return {
+        type: 'fx_dice_check',
+        fields: { ADD: effect.add ? encodeValue(effect.add) : '', NEED: effect.need },
+        inputs: inputs({ THEN: effectsToBlocks(effect.then), ELSE: effectsToBlocks(effect.else) }),
+      };
     default:
       return { type: 'fx_unknown', data: JSON.stringify(effect) };
   }
@@ -246,6 +254,17 @@ export function blocksToEffects(top: BlockState | undefined): Effect[] {
         effects.push({
           type: 'chance',
           percent: Math.min(100, Math.max(0, number('PERCENT'))),
+          then: stack('THEN'),
+          ...(otherwise.length > 0 ? { else: otherwise } : {}),
+        });
+        break;
+      }
+      case 'fx_dice_check': {
+        const otherwise = stack('ELSE');
+        effects.push({
+          type: 'diceCheck',
+          ...(text('ADD') ? { add: decodeValue(text('ADD')) } : {}),
+          need: number('NEED'),
           then: stack('THEN'),
           ...(otherwise.length > 0 ? { else: otherwise } : {}),
         });
@@ -326,6 +345,7 @@ export function ruleRefs(rule: Rule): Record<'items' | 'pages' | 'actions' | 'co
     if (effect.type === 'changeCounter' || effect.type === 'setCounter') refs.counters.add(effect.counter);
     if (effect.type === 'goto') refs.pages.add(effect.page);
     if (effect.type === 'if') condition(effect.when);
+    if (effect.type === 'diceCheck' && effect.add) value(effect.add);
   });
   return refs;
 }

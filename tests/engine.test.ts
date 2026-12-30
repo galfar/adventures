@@ -787,3 +787,48 @@ test('the bag lights up only what has been added', () => {
   assert.deepEqual([...newItems(undefined, bag({ torch: 1 }))], []);
   assert.deepEqual([...newItems(bag({ torch: 1, potion: 1, key: 1 }), bag({ torch: 1, potion: 2, rope: 1 }))], ['potion', 'rope']);
 });
+
+test('dice checks: the sum decides, the roll is shown, and the hero waits to read it', () => {
+  const story = miniStory([
+    {
+      id: 'a',
+      text: 'A',
+      actions: [
+        {
+          id: 'jump',
+          label: 'Jump',
+          effects: [
+            { type: 'giveItem', item: 'sword' },
+            { type: 'diceCheck', add: { stat: 'attack' }, need: 9, then: [{ type: 'goto', page: 'b' }], else: [{ type: 'changeStat', stat: 'hp', by: -1 }] },
+          ],
+        },
+        { id: 'sure', label: 'Sure', effects: [{ type: 'diceCheck', need: 1, then: [{ type: 'goto', page: 'b' }] }] },
+        { id: 'never', label: 'Never', effects: [{ type: 'diceCheck', add: { counter: 'gone' }, need: 7, then: [{ type: 'goto', page: 'b' }] }] },
+      ],
+    },
+    { id: 'b', text: 'B', actions: [], ending: 'neutral' },
+  ]);
+  const rolls = new Set<number>();
+  for (let seed = 0; seed < 60; seed++) {
+    const game = new Game(story);
+    game.start({}, seed);
+    game.act('jump');
+    const check = game.view().notices.find((n) => n.kind === 'diceCheck')!;
+    rolls.add(check.roll);
+    // Attack 3 and the sword's 2.
+    assert.deepEqual(check, { kind: 'diceCheck', roll: check.roll, add: { stat: 'attack' }, bonus: 5, need: 9, success: check.roll >= 4 });
+    assert.equal(game.view().status, check.success ? 'moving' : 'playing');
+    assert.equal(game.state.stats.hp, check.success ? 10 : 9);
+  }
+  assert.deepEqual([...rolls].sort(), [1, 2, 3, 4, 5, 6]);
+
+  const game = new Game(story);
+  game.start();
+  game.act('never');
+  assert.equal(game.view().status, 'playing', 'without an "else" the hero stays');
+  game.act('sure');
+  assert.equal(game.view().page.id, 'a');
+  game.moveOn();
+  assert.equal(game.view().page.id, 'b');
+  assert.deepEqual(validateStory(story).map((p) => [p.code, p.ref]), [['unknownCounter', 'gone']]);
+});

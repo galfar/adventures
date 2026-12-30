@@ -1,4 +1,4 @@
-import type { ActionId, CounterId, ItemId, PageId, ProfessionId, StatName } from '../format/types.ts';
+import type { ActionId, CounterId, ItemId, NamedValue, PageId, ProfessionId, StatName } from '../format/types.ts';
 
 export const STATE_VERSION = 1;
 
@@ -113,6 +113,8 @@ export type Notice =
   | { kind: 'statChanged'; stat: StatName; by: number }
   | { kind: 'counterChanged'; counter: CounterId; by: number }
   | { kind: 'message'; text: string }
+  /** `roll + bonus` against `need`. The bonus is kept as it was then, for the page's log. */
+  | { kind: 'diceCheck'; roll: number; add?: NamedValue; bonus: number; need: number; success: boolean }
   /** An action pointed to a page that does not exist (unfinished story). */
   | { kind: 'brokenLink'; target: PageId };
 
@@ -137,6 +139,7 @@ const NOTICE_KINDS = new Set<GameEvent['kind']>([
   'statChanged',
   'counterChanged',
   'message',
+  'diceCheck',
   'brokenLink',
 ]);
 

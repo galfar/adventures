@@ -75,6 +75,9 @@ export const cs: Messages = {
 
   itemGained: 'Získáváš: {item}',
   itemLost: 'Ztrácíš: {item}',
+  checkNeed: 'potřebuješ {need}',
+  checkSuccess: 'Povedlo se!',
+  checkFail: 'Nestačí to.',
   itemUsed: 'Používáš: {item}',
   brokenLink: 'Tahle cesta ještě není hotová.',
 

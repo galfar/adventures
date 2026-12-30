@@ -49,6 +49,14 @@ function buildLists(ctx: EditorContext, rule: Rule): Lists {
     story.counters.map((counter): Option => [counter.name || t('unnamed'), counter.id]),
     refs.counters,
   );
+  const values: Option[] = [
+    [t('hp'), 'stat:hp'],
+    [t('maxHp'), 'stat:maxHp'],
+    [t('attack'), 'stat:attack'],
+    [t('defense'), 'stat:defense'],
+    ...counters.map(([name, id]): Option => [name, `counter:${id}`]),
+    ...items.map(([name, id]): Option => [t('bCountOf', { name }), `item:${id}`]),
+  ];
   return {
     items,
     counters,
@@ -64,14 +72,8 @@ function buildLists(ctx: EditorContext, rule: Rule): Lists {
       story.professions.map((profession): Option => [profession.name || t('unnamed'), profession.id]),
       refs.professions,
     ),
-    values: [
-      [t('hp'), 'stat:hp'],
-      [t('maxHp'), 'stat:maxHp'],
-      [t('attack'), 'stat:attack'],
-      [t('defense'), 'stat:defense'],
-      ...counters.map(([name, id]): Option => [name, `counter:${id}`]),
-      ...items.map(([name, id]): Option => [t('bCountOf', { name }), `item:${id}`]),
-    ],
+    values,
+    bonuses: [[t('bNothing'), ''], ...values],
   };
 }
 

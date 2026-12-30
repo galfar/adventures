@@ -81,6 +81,9 @@ export const en = {
   // Notices
   itemGained: 'You got: {item}',
   itemLost: 'You lost: {item}',
+  checkNeed: 'you need {need}',
+  checkSuccess: 'Success!',
+  checkFail: 'Not enough.',
   itemUsed: 'You used: {item}',
   brokenLink: 'This path is not finished yet.',
 

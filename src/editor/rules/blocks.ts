@@ -21,9 +21,11 @@ export interface Lists {
   professions: Option[];
   /** Left side of a comparison: stats, counters and "number of <item>". */
   values: Option[];
+  /** What a dice check can add to the roll: nothing, or one of the values. */
+  bonuses: Option[];
 }
 
-let lists: Lists = { items: [], pages: [], actions: [], counters: [], professions: [], values: [] };
+let lists: Lists = { items: [], pages: [], actions: [], counters: [], professions: [], values: [], bonuses: [] };
 
 export function setLists(next: Lists): void {
   lists = next;
@@ -51,7 +53,7 @@ export function defineBlocks(B: Blockly, t: Translate, create: Creator): void {
         if (block?.isDeadOrDying()) return;
         // Blockly accepts only values it has seen in the list.
         this.getOptions(false);
-        this.setValue(this.name === 'WHAT' ? `${kind}:${id}` : id);
+        this.setValue(this.name === 'WHAT' || this.name === 'ADD' ? `${kind}:${id}` : id);
       });
     }
   }
@@ -60,6 +62,7 @@ export function defineBlocks(B: Blockly, t: Translate, create: Creator): void {
     items: [newLine('item')],
     counters: [newLine('counter')],
     values: [newLine('counter'), newLine('item')],
+    bonuses: [newLine('counter'), newLine('item')],
   };
   // A drop-down list must never be empty, or Blockly refuses to draw the block. The first
   // line is what a new block shows, so it must not be a "New item…" one.
@@ -156,6 +159,11 @@ export function defineBlocks(B: Blockly, t: Translate, create: Creator): void {
     b.appendStatementInput('THEN').appendField(t('bThen'));
     b.appendStatementInput('ELSE').appendField(t('bElse'));
   });
+  effect('fx_dice_check', COLOUR.story, (b) => {
+    b.appendDummyInput().appendField(`🎲 ${t('bRoll')}`).appendField(list('bonuses'), 'ADD').appendField(t('bNeed')).appendField(number(6), 'NEED');
+    b.appendStatementInput('THEN').appendField(t('bSuccess'));
+    b.appendStatementInput('ELSE').appendField(t('bFailure'));
+  });
   effect('fx_unknown', COLOUR.unknown, (b) => {
     b.appendDummyInput().appendField(t('bUnknown'));
   });
@@ -176,13 +184,16 @@ export function defineBlocks(B: Blockly, t: Translate, create: Creator): void {
   });
 }
 
+/** Blocks that come out of the palette filled in, as an example of what they are for. */
+const PRESETS: Record<string, Record<string, unknown>> = { fx_dice_check: { ADD: 'stat:attack', NEED: 8 } };
+
 /** The palette on the left: questions always, effects only where effects can go. */
 export function toolbox(kind: RuleKind, t: Translate): BlocklyApi.utils.toolbox.ToolboxDefinition {
   const category = (name: string, colour: number, types: string[]) => ({
     kind: 'category',
     name,
     colour: String(colour),
-    contents: types.map((type) => ({ kind: 'block', type })),
+    contents: types.map((type) => ({ kind: 'block', type, ...(PRESETS[type] && { fields: PRESETS[type] }) })),
   });
   const questions = category(t('catQuestions'), COLOUR.question, [
     'cond_has_item',
@@ -201,7 +212,7 @@ export function toolbox(kind: RuleKind, t: Translate): BlocklyApi.utils.toolbox.
     contents: [
       category(t('catThings'), COLOUR.things, ['fx_give_item', 'fx_take_item']),
       category(t('catNumbers'), COLOUR.numbers, ['fx_change_stat', 'fx_set_stat', 'fx_change_counter', 'fx_set_counter']),
-      category(t('catStory'), COLOUR.story, ['fx_message', 'fx_goto', 'fx_if', 'fx_chance']),
+      category(t('catStory'), COLOUR.story, ['fx_message', 'fx_goto', 'fx_if', 'fx_dice_check', 'fx_chance']),
       questions,
     ],
   };

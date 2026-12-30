@@ -112,7 +112,7 @@ Conditions and effects are small JSON trees. Each kind corresponds to exactly on
 
 | Conditions | Effects |
 |---|---|
-| `hasItem`, `did` (action used), `visited` (page), `won` (fight on a page), `profession`, `compare` (stat, counter or item count against a number), `and`, `or`, `not` | `giveItem`, `takeItem`, `changeStat`, `setStat`, `changeCounter`, `setCounter`, `message`, `goto`, `if` / else, `chance` (luck in percent) |
+| `hasItem`, `did` (action used), `visited` (page), `won` (fight on a page), `profession`, `compare` (stat, counter or item count against a number), `and`, `or`, `not` | `giveItem`, `takeItem`, `changeStat`, `setStat`, `changeCounter`, `setCounter`, `message`, `goto`, `if` / else, `chance` (luck in percent), `diceCheck` (a die plus a stat, counter or item count must reach a number) / else |
 
 Example of a locked door:
 
@@ -280,6 +280,14 @@ allows cross-origin requests (CORS).
 
 After every command the game is saved first and the screen is then drawn again from `view()`.
 There is no partial updating to get out of sync. Stories are small enough for this to be instant.
+
+### Dice checks
+
+`{ "type": "diceCheck", "add": { "stat": "attack" }, "need": 8, "then": […], "else": […] }` rolls one
+six-sided die, adds the value (attack and defense with item bonuses; leave `add` out for the die alone)
+and runs `then` when the sum is at least `need`. Unlike `chance`, the player sees it: the page's log
+shows the die, the sum, the number needed and the result. When the check leads to another page, the
+hero waits for "Continue", as after a message. Players from before this feature skip the whole effect.
 
 ### Saving
 
