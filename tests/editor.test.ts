@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addAction, addPage, deletePage, ensurePositions, moveAction, newStory, pageLabel, pageLinks, restorePage } from '../src/editor/ops.ts';
+import { addAction, addCounter, addItem, addPage, deletePage, ensurePositions, moveAction, newStory, pageLabel, pageLinks, restorePage } from '../src/editor/ops.ts';
 import { Store } from '../src/editor/store.ts';
 import type { EditorDoc } from '../src/shared/db.ts';
 import { validateStory } from '../src/shared/format/validate.ts';
@@ -389,4 +389,14 @@ test('robots finish the sample adventures and get everywhere', async () => {
     assert.deepEqual([report.stuck, report.unseenPages, report.unpickedChoices], [[], [], []], name);
     assert.ok(report.endings[0]!.count > 0, name);
   }
+});
+
+test('new items and counters get their own ids and sensible defaults', () => {
+  const doc = newDoc();
+  const [key, rope] = [addItem(doc, 'Key'), addItem(doc, 'Rope')];
+  assert.notEqual(key.id, rope.id);
+  assert.deepEqual(doc.story.items.map((item) => item.name), ['Key', 'Rope']);
+  const gold = addCounter(doc, 'Gold', 5);
+  assert.deepEqual(gold, { id: gold.id, name: 'Gold', start: 5, min: 0, show: true });
+  assert.equal(addCounter(doc, 'Temperature', -5).min, undefined);
 });

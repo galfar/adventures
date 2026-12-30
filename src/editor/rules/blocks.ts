@@ -29,11 +29,42 @@ export function setLists(next: Lists): void {
   lists = next;
 }
 
+/** What can be created without leaving the blocks. */
+export type NewThing = 'item' | 'counter';
+/** Asks for the new thing's name and creates it, then calls `use` with its id. */
+export type Creator = (kind: NewThing, inPalette: boolean, use: (id: string) => void) => void;
+
+/** The values of the "New item…" lines. They are never stored in a block. */
+const NEW = '@new:';
+
 const COLOUR = { question: 210, things: 150, numbers: 35, story: 290, root: 48, unknown: '#8a8f98' };
 
-export function defineBlocks(B: Blockly, t: Translate): void {
-  // A drop-down list must never be empty, or Blockly refuses to draw the block.
-  const list = (name: keyof Lists) => new B.FieldDropdown(() => (lists[name].length > 0 ? lists[name] : [[t('bNothingYet'), '']]));
+export function defineBlocks(B: Blockly, t: Translate, create: Creator): void {
+  /** A list whose last lines create a new thing and pick it. */
+  class ThingDropdown extends B.FieldDropdown {
+    protected override onItemSelected_(menu: BlocklyApi.Menu, item: BlocklyApi.MenuItem): void {
+      const value = item.getValue() ?? '';
+      if (!value.startsWith(NEW)) return super.onItemSelected_(menu, item);
+      const kind = value.slice(NEW.length) as NewThing;
+      const block = this.getSourceBlock();
+      create(kind, !!block?.isInFlyout, (id) => {
+        if (block?.isDeadOrDying()) return;
+        // Blockly accepts only values it has seen in the list.
+        this.getOptions(false);
+        this.setValue(this.name === 'WHAT' ? `${kind}:${id}` : id);
+      });
+    }
+  }
+  const newLine = (kind: NewThing): Option => [`➕ ${t(kind === 'item' ? 'bNewItem' : 'bNewCounter')}`, NEW + kind];
+  const newLines: Partial<Record<keyof Lists, Option[]>> = {
+    items: [newLine('item')],
+    counters: [newLine('counter')],
+    values: [newLine('counter'), newLine('item')],
+  };
+  // A drop-down list must never be empty, or Blockly refuses to draw the block. The first
+  // line is what a new block shows, so it must not be a "New item…" one.
+  const list = (name: keyof Lists) =>
+    new ThingDropdown(() => [...(lists[name].length > 0 ? lists[name] : [[t('bNothingYet'), ''] as Option]), ...(newLines[name] ?? [])]);
   const number = (value: number, min = -9999, max = 9999) => new B.FieldNumber(value, min, max, 1);
   const stats = () =>
     new B.FieldDropdown([

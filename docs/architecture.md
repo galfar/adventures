@@ -400,7 +400,7 @@ Nothing plays sound yet. The design leaves room for it without changing what exi
 | Project list: new, open, copy, delete to a list it can be put back from, start from an example | "Save as a file": one HTML file or a ZIP; "open an adventure file" on the project list |
 | Map: pages and arrows, pan, zoom, drag pages, drag-to-connect, drag-to-create | "Tidy up" automatic layout of the map |
 | Page panel: name, text, picture, choices, fight, ending, start page, extra texts | |
-| Blocks for the rules of a choice, arrival effects, fight outcomes, extra-text conditions and item use | "New item…" directly from a block's drop-down list |
+| Blocks for the rules of a choice, arrival effects, fight outcomes, extra-text conditions and item use, with new items and counters created from a block's drop-down list | |
 | Lists of items, counters, and the hero with professions (top bar: 🎒 🔢 🧙) | |
 | Story settings: name, author, description, language, look, cover | |
 | Autosave, undo and redo that survive a reload, trash for pages, older versions | |
@@ -477,8 +477,10 @@ Each block corresponds to one condition or effect of the format (the table in se
 - The story JSON is the single source of truth. Opening the block editor builds the blocks from
   the JSON, and every block change writes JSON straight back. Block positions are not stored.
 - Drop-down lists are filled from the story (items, pages, counters, choices), so an author
-  never types an id. Creating a new item from inside a list is planned; for now items are added
-  in the items list first.
+  never types an id.
+- The lists of items, counters and numbers end with "➕ New item…" and "➕ New counter…". A small
+  dialog asks for the name (and a counter's start), adds the thing to the story and picks it in the
+  block. A name that already exists picks the existing thing. It is an undo step of its own.
 - Blocks that refer to something deleted stay visible, marked "deleted", and are reported as a
   hint.
 

@@ -1,5 +1,5 @@
 import type { EditorDoc, TrashedPage } from '../shared/db.ts';
-import { FORMAT_VERSION, type Action, type ActionId, type Effect, type Page, type PageId, type Story } from '../shared/format/types.ts';
+import { FORMAT_VERSION, type Action, type ActionId, type CounterDef, type Effect, type ItemDef, type Page, type PageId, type Story } from '../shared/format/types.ts';
 import { placeholderNames, replacePlaceholders, sameName } from '../shared/format/placeholders.ts';
 import { forEachEffect } from '../shared/format/validate.ts';
 import type { Rule } from './rules/convert.ts';
@@ -147,6 +147,22 @@ export function moveAction(doc: EditorDoc, pageId: PageId, actionId: ActionId, b
   const to = from + by;
   if (from < 0 || to < 0 || to >= actions.length) return;
   [actions[from], actions[to]] = [actions[to]!, actions[from]!];
+}
+
+export function addItem(doc: EditorDoc, name = ''): ItemDef {
+  const { items } = doc.story;
+  const item: ItemDef = { id: newId('item', items.map((i) => i.id)), name };
+  items.push(item);
+  return item;
+}
+
+export function addCounter(doc: EditorDoc, name = '', start = 0): CounterDef {
+  const { counters } = doc.story;
+  const counter: CounterDef = { id: newId('counter', counters.map((c) => c.id)), name, start, min: 0, show: true };
+  // "Not below zero" would make no sense for one that starts there.
+  if (start < 0) delete counter.min;
+  counters.push(counter);
+  return counter;
 }
 
 /** Puts a copy of a choice right after it. Its rules are copied too. */

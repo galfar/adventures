@@ -27,6 +27,8 @@ export const en = {
   no: 'No',
   close: 'Close',
   done: 'Done',
+  cancel: 'Cancel',
+  add: 'Add',
 
   // Two tabs
   lockedTitle: 'This adventure is open in another tab',
@@ -284,6 +286,12 @@ export const en = {
   catNumbers: 'Numbers',
   catStory: 'Story',
   bNothingYet: '(nothing yet)',
+  bNewItem: 'New item…',
+  bNewCounter: 'New counter…',
+  newItemTitle: 'New item',
+  newCounterTitle: 'New counter',
+  newItemNote: 'You can add a picture and a bonus later: 🎒 in the top bar.',
+  newCounterNote: 'You can add an icon later: 🔢 in the top bar.',
   bDeleted: '⚠ deleted',
   bCountOf: 'number of {name}',
   bUnknown: 'something this editor cannot show',

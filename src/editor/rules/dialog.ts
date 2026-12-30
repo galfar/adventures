@@ -1,10 +1,11 @@
 import type { EditorDoc } from '../../shared/db.ts';
-import { h } from '../../shared/dom.ts';
+import { h, openDialog } from '../../shared/dom.ts';
+import { sameName } from '../../shared/format/placeholders.ts';
 import type { EditorContext } from '../context.ts';
-import { defineBlocks, setLists, toolbox, type Lists, type Option } from './blocks.ts';
+import { defineBlocks, setLists, toolbox, type Lists, type NewThing, type Option } from './blocks.ts';
 import { ruleRefs, ruleToWorkspace, workspaceToRule, type Rule, type RuleKind, type WorkspaceState } from './convert.ts';
 import { ruleToText, type TextNames } from './text.ts';
-import { canPasteRules, combineRules } from '../ops.ts';
+import { addCounter, addItem, canPasteRules, combineRules } from '../ops.ts';
 
 /**
  * The block editor: a full-screen dialog with one Blockly workspace for one rule
@@ -74,6 +75,53 @@ function buildLists(ctx: EditorContext, rule: Rule): Lists {
   };
 }
 
+/**
+ * Asks for the name of a new item or counter and adds it to the story. Resolves with its id,
+ * or undefined when the author changed their mind. Everything else about it (picture, bonus,
+ * icon) can wait for the lists in the top bar.
+ */
+function askNewThing(ctx: EditorContext, kind: NewThing): Promise<string | undefined> {
+  const { t } = ctx;
+  const isItem = kind === 'item';
+  return new Promise((resolve) => {
+    let id: string | undefined;
+    const name = h('input', { type: 'text', placeholder: t(isItem ? 'itemNamePlaceholder' : 'counterNamePlaceholder') });
+    const start = h('input', { type: 'number', inputmode: 'numeric', min: -9999, max: 9999, value: 0 });
+    const labelled = (label: string, input: HTMLElement) => h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input);
+    const dialog = openDialog('dialog', (d) => [
+      h(
+        'form',
+        {
+          onsubmit: (event) => {
+            event.preventDefault();
+            const wanted = name.value.trim();
+            if (!wanted) return name.focus();
+            // One that is already there is meant, not a second one with the same name.
+            id = (isItem ? ctx.story.items : ctx.story.counters).find((thing) => sameName(thing.name, wanted))?.id;
+            if (id === undefined) {
+              const from = Math.min(9999, Math.max(-9999, Math.round(Number(start.value)) || 0));
+              ctx.change((doc) => void (id = (isItem ? addItem(doc, wanted) : addCounter(doc, wanted, from)).id));
+            }
+            d.close();
+          },
+        },
+        h('h2', null, `${isItem ? '🎒' : '🔢'} ${t(isItem ? 'newItemTitle' : 'newCounterTitle')}`),
+        labelled(t(isItem ? 'itemName' : 'counterName'), name),
+        !isItem && labelled(t('counterStart'), start),
+        h('p', { class: 'field-note' }, t(isItem ? 'newItemNote' : 'newCounterNote')),
+        h(
+          'div',
+          { class: 'dialog-buttons' },
+          h('button', { class: 'action', type: 'button', onclick: () => d.close() }, t('cancel')),
+          h('button', { class: 'action primary', type: 'submit' }, t('add')),
+        ),
+      ),
+    ]);
+    dialog.addEventListener('close', () => resolve(id));
+    name.focus();
+  });
+}
+
 const CLIPBOARD_KEY = 'adventures.editor.rulesClipboard';
 
 interface Clip {
@@ -129,18 +177,18 @@ function setTextViewOpen(open: boolean): void {
 /** The side panel showing the rule as read-only text (see `text.ts`). */
 function buildTextPane(ctx: EditorContext, kind: RuleKind): { pane: HTMLElement; show(rule: Rule): void } {
   const { t } = ctx;
-  const story = ctx.story;
-  const find = <T extends { id: string }>(list: T[], name: (thing: T) => string) => (id: string) => {
-    const thing = list.find((entry) => entry.id === id);
+  // Looked up each time: things can be created while the blocks are open.
+  const find = <T extends { id: string }>(list: () => T[], name: (thing: T) => string) => (id: string) => {
+    const thing = list().find((entry) => entry.id === id);
     return thing ? name(thing) : undefined;
   };
   const names: TextNames = {
-    item: find(story.items, (item) => item.name || t('unnamed')),
-    counter: find(story.counters, (counter) => counter.name || t('unnamed')),
-    profession: find(story.professions, (profession) => profession.name || t('unnamed')),
-    page: find(story.pages, (page) => ctx.label(page)),
+    item: find(() => ctx.story.items, (item) => item.name || t('unnamed')),
+    counter: find(() => ctx.story.counters, (counter) => counter.name || t('unnamed')),
+    profession: find(() => ctx.story.professions, (profession) => profession.name || t('unnamed')),
+    page: find(() => ctx.story.pages, (page) => ctx.label(page)),
     action: (id) => {
-      for (const page of story.pages) {
+      for (const page of ctx.story.pages) {
         const action = page.actions.find((entry) => entry.id === id);
         if (action) return `${ctx.label(page)}: ${action.label || '?'}`;
       }
@@ -302,7 +350,16 @@ export async function openRules(ctx: EditorContext, target: RuleTarget): Promise
   );
   dialog.showModal();
 
-  defineBlocks(B, t);
+  defineBlocks(B, t, async (kind, inPalette, use) => {
+    const id = await askNewThing(ctx, kind);
+    if (id === undefined || !dialog.open) return;
+    setLists(buildLists(ctx, listed));
+    use(id);
+    // The blocks in the palette still say "nothing yet". Not when one of them was used:
+    // drawing them again would lose what was just picked there.
+    const palette = workspace.getToolbox();
+    if (!inPalette && palette instanceof B.Toolbox) palette.refreshSelection();
+  });
   setLists(buildLists(ctx, rule));
   registerToolbox(B);
   // With enough room, the blocks of the chosen group stay on show instead of a menu

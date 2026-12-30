@@ -4,7 +4,7 @@ import { findValue, sameName } from '../shared/format/placeholders.ts';
 import type { CounterDef, ItemDef, Profession, StartingKit } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
 import { openUses } from './findDialog.ts';
-import { isShownInTexts, newId, renameInTexts } from './ops.ts';
+import { addCounter, addItem, isShownInTexts, newId, renameInTexts } from './ops.ts';
 import { checkbox, field, growToFit, numberInput, pictureField, rulesButton, select, textArea, textInput } from './panel.ts';
 import type { ChangeOptions } from './store.ts';
 
@@ -172,11 +172,8 @@ export function openItems(ctx: EditorContext, focus?: string): void {
         {
           class: 'action primary',
           onclick: () => {
-            const id = newId(
-              'item',
-              ctx.story.items.map((i) => i.id),
-            );
-            ctx.change((doc) => void doc.story.items.push({ id, name: '' }));
+            let id = '';
+            ctx.change((doc) => void (id = addItem(doc).id));
             redraw();
             dialog.querySelector<HTMLElement>(`[data-key="item-name:${id}"]`)?.focus();
           },
@@ -256,11 +253,8 @@ export function openCounters(ctx: EditorContext, focus?: string): void {
         {
           class: 'action primary',
           onclick: () => {
-            const id = newId(
-              'counter',
-              ctx.story.counters.map((c) => c.id),
-            );
-            ctx.change((doc) => void doc.story.counters.push({ id, name: '', start: 0, min: 0, show: true }));
+            let id = '';
+            ctx.change((doc) => void (id = addCounter(doc).id));
             redraw();
             dialog.querySelector<HTMLElement>(`[data-key="counter-name:${id}"]`)?.focus();
           },
