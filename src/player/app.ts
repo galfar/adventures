@@ -3,6 +3,7 @@ import { pageNeeds, type TestKit } from '../shared/engine/needs.ts';
 import type { Notice, StrikeLog } from '../shared/engine/state.ts';
 import type { CounterId, Effect, ItemId, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
 import { confirmDialog, h, openDialog, renderText } from '../shared/dom.ts';
+import { newItems, panelFits, readBag, writeBag } from './bag.ts';
 import { translator, type Translate } from './i18n/index.ts';
 import { endingsFound } from './endings.ts';
 import type { StoryPackage } from './loader.ts';
@@ -47,6 +48,9 @@ export class PlayerApp {
   private readonly game: Game;
   private readonly reading = readReading();
   private readonly speech: Speech;
+  private readonly bagSettings = readBag();
+  /** What the bag held at the previous draw, to light up what has been added. */
+  private shownItems: Map<ItemId, number> | undefined;
   /** Whether the game is on the screen (not the title page or the hero creation). */
   private playing = false;
   /** The page shown by the previous draw, to scroll up only when the page changes. */
@@ -65,6 +69,7 @@ export class PlayerApp {
     this.game = new Game(this.story);
     // The voice follows the story, not the buttons: a play-test may have them in another language.
     this.speech = new Speech(this.story.language, () => this.updateReadButton());
+    window.addEventListener('resize', () => this.playing && this.fitBag());
     document.title = this.story.title;
     document.documentElement.lang = this.story.language;
     applyTheme(options.theme ?? this.story.theme);
@@ -421,6 +426,11 @@ export class PlayerApp {
     const newPage = view.page.id !== this.shownPage;
     this.shownPage = view.page.id;
     this.playing = true;
+    const items = new Map(view.items.map((item) => [item.def.id, item.count]));
+    const added = newItems(this.shownItems, items);
+    this.shownItems = items;
+    const oldBag = this.root.querySelector('.bag-panel, .bag-strip');
+    const scroll = { top: oldBag?.scrollTop ?? 0, left: oldBag?.scrollLeft ?? 0 };
 
     this.draw(
       this.hud(view),
@@ -464,6 +474,7 @@ export class PlayerApp {
       ),
       newPage,
     );
+    this.updateBag(added, scroll);
     // On the same page the log grows; keep the newest line on screen (phones).
     if (!newPage) this.root.querySelector('.notices > :last-child')?.scrollIntoView({ block: 'nearest' });
 
@@ -479,6 +490,7 @@ export class PlayerApp {
     this.playing = false;
     // The same page shown later is new again.
     this.shownPage = undefined;
+    this.shownItems = undefined;
     this.speech.stop();
   }
 
@@ -532,7 +544,7 @@ export class PlayerApp {
         h('button', { class: 'icon-button', 'aria-label': t('testTools'), title: t('testTools'), onclick: () => this.openTestTools() }, '🛠'),
       h(
         'button',
-        { class: 'icon-button', 'aria-label': t('bag'), title: t('bag'), onclick: () => this.openBag() },
+        { class: 'icon-button bag-button', 'aria-label': t('bag'), title: t('bag'), onclick: () => this.toggleBag() },
         '🎒',
         itemCount > 0 && h('span', { class: 'badge' }, itemCount),
       ),
@@ -706,10 +718,132 @@ export class PlayerApp {
 
   // ---- Dialogs --------------------------------------------------------------------
 
+  private toggleBag(): void {
+    const kind = panelFits() ? 'panel' : 'strip';
+    this.bagSettings[kind] = !this.bagSettings[kind];
+    writeBag(this.bagSettings);
+    this.updateBag();
+  }
+
+  /** After the window or the letters change size: swaps the panel and the strip when needed. */
+  private fitBag(): void {
+    const button = this.root.querySelector<HTMLElement>('.bag-button');
+    if (button?.dataset.kind !== (panelFits() ? 'panel' : 'strip')) this.updateBag();
+    else this.measureHud();
+  }
+
+  /**
+   * Draws the panel or the strip, whichever fits, if the reader wants it. Separate from the rest
+   * of the screen, so that showing the bag does not move the page or roll the dice again.
+   */
+  private updateBag(added: ReadonlySet<ItemId> = new Set(), scroll = { top: 0, left: 0 }): void {
+    const { t } = this;
+    const hud = this.root.querySelector('.hud')!;
+    const book = this.root.querySelector('.book')!;
+    const button = this.root.querySelector<HTMLElement>('.bag-button')!;
+    const kind = panelFits() ? 'panel' : 'strip';
+    const open = this.bagSettings[kind];
+    this.root.querySelector('.bag-panel, .bag-strip')?.remove();
+    button.dataset.kind = kind;
+    button.setAttribute('aria-expanded', String(open));
+    book.classList.toggle('with-bag', open && kind === 'panel');
+
+    if (open) {
+      const view = this.game.view();
+      const bag =
+        kind === 'panel'
+          ? h(
+              'aside',
+              { class: 'bag-panel', 'aria-label': t('bag') },
+              h('h3', null, t('bag')),
+              // The rest of the hero's numbers is in the status bar all the time.
+              h(
+                'div',
+                { class: 'stat-row' },
+                view.hero.profession && h('strong', null, view.hero.profession.name),
+                view.counters.filter((c) => !c.def.show).map((c) => this.stat(c.def.icon ?? '', c.def.name, c.value)),
+              ),
+              this.bagItems(view, (id) => this.run(() => this.game.useItem(id)), added),
+            )
+          : h(
+              'div',
+              { class: 'bag-strip', role: 'group', 'aria-label': t('bag') },
+              view.items.length === 0
+                ? h('button', { class: 'bag-chip', onclick: () => this.openBag() }, t('bagEmpty'))
+                : view.items.map((item) => {
+                    const image = this.pkg.assetUrl(item.def.image);
+                    return h(
+                      'button',
+                      { class: added.has(item.def.id) ? 'bag-chip added' : 'bag-chip', onclick: () => this.openBag() },
+                      image && h('img', { src: image, alt: '' }),
+                      item.def.name,
+                      item.count > 1 && ` ×${item.count}`,
+                    );
+                  }),
+            );
+      (kind === 'panel' ? book : hud).append(bag);
+      bag.scrollTo(scroll);
+      // Show what has just been added, without moving the page (as scrollIntoView could).
+      const fresh = bag.querySelector('.added');
+      if (fresh) {
+        const outer = bag.getBoundingClientRect();
+        const inner = fresh.getBoundingClientRect();
+        if (inner.left < outer.left || inner.right > outer.right) bag.scrollLeft += inner.left - outer.left;
+        if (inner.top < outer.top || inner.bottom > outer.bottom) bag.scrollTop += inner.top - outer.top;
+      }
+    }
+    this.measureHud();
+  }
+
+  /** The panel stays right under the status bar, which is taller when it has many counters. */
+  private measureHud(): void {
+    const hud = this.root.querySelector<HTMLElement>('.hud');
+    if (hud) this.root.style.setProperty('--hud-height', `${hud.offsetHeight}px`);
+  }
+
+  private bagItems(view: GameView, use: (id: ItemId) => void, added: ReadonlySet<ItemId> = new Set()): HTMLElement {
+    const { t } = this;
+    if (view.items.length === 0) return h('p', { class: 'muted' }, t('bagEmpty'));
+    return h(
+      'ul',
+      { class: 'bag-items' },
+      view.items.map((item) => {
+        const image = this.pkg.assetUrl(item.def.image);
+        const bonus = [
+          item.def.bonus?.attack ? `⚔️ +${item.def.bonus.attack}` : '',
+          item.def.bonus?.defense ? `🛡️ +${item.def.bonus.defense}` : '',
+        ]
+          .filter(Boolean)
+          .join('  ');
+        return h(
+          'li',
+          { class: added.has(item.def.id) ? 'bag-item added' : 'bag-item' },
+          image && h('img', { src: image, alt: '' }),
+          h(
+            'div',
+            { class: 'bag-item-text' },
+            h('strong', null, item.def.name, item.count > 1 && ` ×${item.count}`, bonus && h('span', { class: 'bonus' }, bonus)),
+            item.def.description && h('span', { class: 'muted' }, item.def.description),
+          ),
+          item.usable && h('button', { class: 'action small', onclick: () => use(item.def.id) }, t('use')),
+        );
+      }),
+    );
+  }
+
+  /** The whole bag in a dialog, opened from the strip. */
   private openBag(): void {
     const { t } = this;
     const dialog = openDialog('dialog sheet', () => []);
     const body = dialog.firstElementChild!;
+    const use = (id: ItemId) => {
+      const page = this.game.state.pageId;
+      if (!this.game.useItem(id)) return;
+      this.afterCommand();
+      // Stay in the bag unless using the item changed the scene.
+      if (this.game.state.over || this.game.state.pageId !== page) dialog.close();
+      else fill();
+    };
     const fill = () => {
       const view = this.game.view();
       body.replaceChildren(
@@ -723,48 +857,7 @@ export class PlayerApp {
           this.stat('🛡️', t('defense'), view.hero.defense),
           view.counters.map((c) => this.stat(c.def.icon ?? '', c.def.name, c.value)),
         ),
-        view.items.length === 0
-          ? h('p', { class: 'muted' }, t('bagEmpty'))
-          : h(
-              'ul',
-              { class: 'bag-items' },
-              view.items.map((item) => {
-                const image = this.pkg.assetUrl(item.def.image);
-                const bonus = [
-                  item.def.bonus?.attack ? `⚔️ +${item.def.bonus.attack}` : '',
-                  item.def.bonus?.defense ? `🛡️ +${item.def.bonus.defense}` : '',
-                ]
-                  .filter(Boolean)
-                  .join('  ');
-                return h(
-                  'li',
-                  { class: 'bag-item' },
-                  image && h('img', { src: image, alt: '' }),
-                  h(
-                    'div',
-                    { class: 'bag-item-text' },
-                    h('strong', null, item.def.name, item.count > 1 && ` ×${item.count}`, bonus && h('span', { class: 'bonus' }, bonus)),
-                    item.def.description && h('span', { class: 'muted' }, item.def.description),
-                  ),
-                  item.usable &&
-                    h(
-                      'button',
-                      {
-                        class: 'action small',
-                        onclick: () => {
-                          const page = this.game.state.pageId;
-                          if (!this.game.useItem(item.def.id)) return;
-                          this.afterCommand();
-                          // Stay in the bag unless using the item changed the scene.
-                          if (this.game.state.over || this.game.state.pageId !== page) dialog.close();
-                          else fill();
-                        },
-                      },
-                      t('use'),
-                    ),
-                );
-              }),
-            ),
+        this.bagItems(view, use),
         h('div', { class: 'dialog-buttons' }, h('button', { class: 'action', onclick: () => dialog.close() }, t('close'))),
       );
     };
@@ -778,6 +871,8 @@ export class PlayerApp {
       Object.assign(reading, part);
       writeReading(reading);
       applyReading(reading);
+      // Larger letters may leave no room for the panel.
+      if (this.playing) this.fitBag();
     };
     /** Buttons of which one is chosen. */
     const oneOf = <T,>(label: string, options: { value: T; text: string; name?: string; class?: string }[], chosen: T, pick: (value: T) => void) => {

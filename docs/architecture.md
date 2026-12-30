@@ -272,7 +272,7 @@ allows cross-origin requests (CORS).
 - **Game**: status bar (hit points, attack, defense, visible counters, bag), the picture, the
   text, the page's log (what happened here, with "➤" lines for the picked choices), then either the fight, the choices, or "Continue ➜" after a result. Endings and death show a closing block
   with "Play again"; after death also "Back to the last choice".
-- **Bag**: items with descriptions and bonuses, and "Use" for usable items.
+- **Bag**: items with descriptions and bonuses, and "Use" for usable items. It can stay in sight, see below.
 - **Journey** (📜 in the menu): every page read in this game, with what happened there and the picked
   choices, to read again.
 - **Text size and reading** (on the title page and in the menu), see below.
@@ -302,6 +302,20 @@ Starting again keeps the list. Dying is not an ending; only pages the author mar
 only those that can be reached (`endings.ts`). Nothing is shown before the first ending is found,
 in stories with a single ending, or in the editor's play-test.
 
+### The bag in sight
+
+🎒 in the status bar shows or hides the bag without covering the story. Which form it takes depends
+on the room ([bag.ts](../src/player/bag.ts)):
+
+- **Panel** beside the page, from a width of 62 rem (992 px at the usual text size). On at first.
+- **Strip** of item names as a second row of the status bar on anything narrower. Off at first.
+  Tapping an item opens the whole bag in a dialog, with descriptions and "Use".
+
+Each form remembers whether it is on (`adventures.bag`, one setting for all stories). Larger text needs a
+wider window, so the choice is made in code: `rem` in a media query ignores the reader's text size.
+Items just added light up. The bag is drawn apart from the page, so showing it does not scroll the
+page or roll the dice again.
+
 ### Reading comfort
 
 The reader's own settings, one for all stories on the device (`adventures.reading`):
@@ -325,7 +339,7 @@ remembered in the browser, and adventures in that language are listed first. Add
 
 ### Phones
 
-Layout is one column up to 44 rem wide, tap targets are at least 44 px high, the status bar
+Layout is one column up to 44 rem wide (plus the bag's panel in wide windows), tap targets are at least 44 px high, the status bar
 sticks to the top and wraps on narrow screens, and safe-area insets are respected. Checked at
 375 × 812.
 

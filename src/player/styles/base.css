@@ -166,6 +166,10 @@ p {
   border-radius: var(--radius-small);
 }
 
+.icon-button[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
 .badge {
   position: absolute;
   top: -0.3rem;
@@ -178,6 +182,41 @@ p {
   background: var(--accent);
   color: var(--accent-ink);
   border-radius: 99px;
+}
+
+/* The bag on narrow screens: a second row of the status bar, swiped sideways when it is full. */
+.hud:has(.bag-strip) {
+  flex-wrap: wrap;
+}
+
+.bag-strip {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 40%, transparent) transparent;
+}
+
+.bag-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  white-space: pre;
+  background: transparent;
+  border: var(--button-border);
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: var(--radius-small);
+}
+
+.bag-chip img {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
 }
 
 /* ---- The page ------------------------------------------------------------------ */
@@ -195,6 +234,62 @@ p {
   border: var(--page-border);
   border-radius: var(--radius);
   box-shadow: var(--page-shadow);
+}
+
+/*
+ * The bag beside the page. The empty column on the left keeps the page in the middle,
+ * and is the first to give way when the window gets narrower. 42.8rem is the page's usual
+ * width (44rem less the padding of .book), so showing the bag does not re-wrap the text.
+ */
+.book.with-bag {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42.8rem) minmax(16rem, 1fr);
+  align-items: start;
+  column-gap: 1rem;
+  max-width: none;
+}
+
+.with-bag > .page {
+  grid-column: 2;
+}
+
+.bag-panel {
+  position: sticky;
+  top: calc(var(--hud-height, 4rem) + 1rem);
+  grid-column: 3;
+  max-width: 18rem;
+  max-height: calc(100dvh - var(--hud-height, 4rem) - 2rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 40%, transparent) transparent;
+  padding: 1rem;
+  background: var(--dialog-bg);
+  border: var(--page-border);
+  border-radius: var(--radius);
+  box-shadow: var(--page-shadow);
+}
+
+/* In a narrow column the button gets a line of its own. */
+.bag-panel .bag-item {
+  flex-wrap: wrap;
+}
+
+.bag-panel .bag-item .action {
+  flex: 1 0 100%;
+  justify-content: center;
+}
+
+/* Something new in the bag lights up for a moment. */
+.bag-item.added,
+.bag-chip.added {
+  animation: bag-added 1.8s ease-out;
+}
+
+@keyframes bag-added {
+  0%,
+  40% {
+    background-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
 }
 
 .page-enter {

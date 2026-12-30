@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { endingsFound } from '../src/player/endings.ts';
+import { newItems } from '../src/player/bag.ts';
 import { pickVoice, spokenParts } from '../src/player/speech.ts';
 import { Game } from '../src/shared/engine/game.ts';
 import { pageNeeds } from '../src/shared/engine/needs.ts';
@@ -779,4 +780,10 @@ test('reading aloud: what is read, and by which voice', () => {
   assert.equal(pickVoice(voices, 'en-GB'), voices[3]);
   assert.equal(pickVoice(voices, 'en'), voices[0]);
   assert.equal(pickVoice(voices, 'de'), undefined, 'never a voice of another language');
+});
+
+test('the bag lights up only what has been added', () => {
+  const bag = (items: Record<string, number>) => new Map(Object.entries(items));
+  assert.deepEqual([...newItems(undefined, bag({ torch: 1 }))], []);
+  assert.deepEqual([...newItems(bag({ torch: 1, potion: 1, key: 1 }), bag({ torch: 1, potion: 2, rope: 1 }))], ['potion', 'rope']);
 });

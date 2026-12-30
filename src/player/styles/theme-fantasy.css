@@ -112,6 +112,7 @@
   letter-spacing: 0.03em;
 }
 
+[data-theme='fantasy'] .bag-panel,
 [data-theme='fantasy'] .dialog {
   background: var(--paper-bg);
 }
