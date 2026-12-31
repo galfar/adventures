@@ -21,6 +21,8 @@ export interface GameState {
   done: Record<ActionId, number>;
   /** Pages whose fight was won. */
   won: Record<PageId, boolean>;
+  /** How many pieces of each item were bought in the shop of each page. Missing before the first purchase. */
+  bought?: Record<PageId, Record<ItemId, number>>;
   pageId: PageId;
   /**
    * Where the hero goes next, once the player has read what just happened ("continue").
@@ -110,6 +112,8 @@ export type Notice =
   | { kind: 'itemGained'; item: ItemId; count: number }
   | { kind: 'itemLost'; item: ItemId; count: number }
   | { kind: 'itemUsed'; item: ItemId }
+  /** One piece bought or sold in a shop. The counter is the money. */
+  | { kind: 'bought' | 'sold'; item: ItemId; counter: CounterId; price: number }
   | { kind: 'statChanged'; stat: StatName; by: number }
   | { kind: 'counterChanged'; counter: CounterId; by: number }
   | { kind: 'message'; text: string }
@@ -136,6 +140,8 @@ const NOTICE_KINDS = new Set<GameEvent['kind']>([
   'itemGained',
   'itemLost',
   'itemUsed',
+  'bought',
+  'sold',
   'statChanged',
   'counterChanged',
   'message',

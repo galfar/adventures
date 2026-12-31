@@ -114,7 +114,17 @@ test('a rule written as text reads like the story, by names', async () => {
   const action = (id: string) => story.pages.flatMap((page) => page.actions).find((entry) => entry.id === id)!;
 
   assert.equal(
-    ruleToText(action('shop-shield'), 'choice', names),
+    ruleToText(
+      {
+        when: { type: 'compare', left: { counter: 'gold' }, op: '>=', right: 8 },
+        effects: [
+          { type: 'changeCounter', counter: 'gold', by: -8 },
+          { type: 'giveItem', item: 'shield' },
+        ],
+      },
+      'choice',
+      names,
+    ),
     ['available if Gold >= 8', 'when picked:', '    Gold -= 8', '    give("Wooden shield")'].join('\n'),
   );
   assert.equal(

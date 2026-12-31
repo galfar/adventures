@@ -1130,3 +1130,16 @@ h4 {
 .export-icon {
   font-size: 1.8rem;
 }
+
+/* The shop in the page panel: a card per item, like the choices */
+.shop-form h4 {
+  margin: 0.9rem 0 0.4rem;
+}
+
+.shop-form .choice .field {
+  margin-bottom: 0;
+}
+
+.shop-form > .action:last-child {
+  margin-top: 0.9rem;
+}

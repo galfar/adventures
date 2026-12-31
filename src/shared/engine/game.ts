@@ -11,6 +11,7 @@ import type {
   PageId,
   Profession,
   ProfessionId,
+  ShopOffer,
   StartingKit,
   StatName,
   Story,
@@ -50,6 +51,8 @@ export interface GameView {
   texts: string[];
   actions: ActionView[];
   combat?: CombatView;
+  /** Only while the hero is free to trade: not during a fight or while `moving`. */
+  shop?: ShopView;
   hero: HeroView;
   items: ItemView[];
   counters: { def: CounterDef; value: number }[];
@@ -76,6 +79,27 @@ export interface CombatView {
   last?: RoundLog;
   outcome?: 'win' | 'lose';
   canFlee: boolean;
+}
+
+export interface ShopView {
+  /** The counter used as money, and how much of it the hero has. */
+  counter: CounterDef;
+  money: number;
+  goods: OfferView[];
+  /** Only what the hero carries right now. */
+  wants: OfferView[];
+}
+
+export interface OfferView {
+  def: ItemDef;
+  price: number;
+  /** How many the hero carries. */
+  owned: number;
+  enabled: boolean;
+  /** Pieces left to buy; missing when the shop never runs out. */
+  left?: number;
+  /** How much money the hero lacks for it. */
+  missing?: number;
 }
 
 export interface HeroView {
@@ -284,6 +308,32 @@ export class Game {
     return true;
   }
 
+  /** Buys one piece of an item in the shop on the current page. */
+  buy(itemId: ItemId): boolean {
+    const shop = this.shop();
+    const offer = shop?.goods.find((o) => o.def.id === itemId);
+    if (!shop || !offer?.enabled || !this.begin()) return false;
+    const bought = ((this.state.bought ??= {})[this.state.pageId] ??= {});
+    bought[itemId] = (bought[itemId] ?? 0) + 1;
+    this.changeItem(itemId, 1, true);
+    this.setCounter(shop.counter.id, shop.money - offer.price, true);
+    this.emit({ kind: 'bought', item: itemId, counter: shop.counter.id, price: offer.price });
+    this.record();
+    return true;
+  }
+
+  /** Sells one piece of an item to the shop on the current page. */
+  sell(itemId: ItemId): boolean {
+    const shop = this.shop();
+    const offer = shop?.wants.find((o) => o.def.id === itemId);
+    if (!shop || !offer?.enabled || !this.begin()) return false;
+    this.changeItem(itemId, -1, true);
+    this.setCounter(shop.counter.id, shop.money + offer.price, true);
+    this.emit({ kind: 'sold', item: itemId, counter: shop.counter.id, price: offer.price });
+    this.record();
+    return true;
+  }
+
   /** After death: returns to the moment before the last choice, with everything as it was then. */
   goBack(): boolean {
     const { checkpoint, rng } = this.state;
@@ -364,12 +414,16 @@ export class Game {
       }
     }
 
+    const shop = this.shop();
+    // A choice may open up after buying a key. Without any choices, shopping leads nowhere.
+    const canTrade = page.actions.length > 0 && !!shop && [...shop.goods, ...shop.wants].some((offer) => offer.enabled);
+
     let status: GameView['status'];
     if (state.over) status = 'dead';
     else if (state.combat) status = 'combat';
     else if (state.moveTo !== undefined) status = 'moving';
     else if (page.ending) status = 'ending';
-    else status = actions.some((a) => a.enabled) ? 'playing' : 'deadEnd';
+    else status = canTrade || actions.some((a) => a.enabled) ? 'playing' : 'deadEnd';
 
     const items: ItemView[] = [];
     for (const def of this.story.items) {
@@ -393,6 +447,7 @@ export class Game {
               canFlee: !!page.combat.flee && !state.combat.outcome,
             }
           : undefined,
+      shop,
       hero: {
         profession: state.profession ? index.professions.get(state.profession) : undefined,
         hp: state.stats.hp,
@@ -433,6 +488,36 @@ export class Game {
 
   private page(): Page {
     return this.index.pages.get(this.state.pageId)!;
+  }
+
+  /** The shop of the current page, as long as the hero is free to trade in it. */
+  private shop(): ShopView | undefined {
+    const { state, index } = this;
+    const { shop, ending } = this.page();
+    const counter = shop && index.counters.get(shop.counter);
+    if (!counter || ending || state.combat || state.over || state.moveTo !== undefined) return undefined;
+    const money = state.counters[counter.id] ?? counter.start;
+    const bought = state.bought?.[state.pageId];
+    /** Without items that were deleted from the story, and each item only once. */
+    const known = (offers: ShopOffer[] | undefined) =>
+      (offers ?? []).flatMap((offer, i) => {
+        const def = index.items.get(offer.item);
+        if (!def || offers!.findIndex((other) => other.item === offer.item) < i) return [];
+        return [{ def, price: offer.price, stock: offer.stock, owned: state.items[def.id] ?? 0 }];
+      });
+    return {
+      counter,
+      money,
+      goods: known(shop.goods).map(({ stock, ...offer }) => {
+        const left = stock === undefined ? undefined : Math.max(0, stock - (bought?.[offer.def.id] ?? 0));
+        // Paying must not go below the counter's own minimum, or the item would be cheaper than it says.
+        const missing = Math.max(0, offer.price + Math.max(0, counter.min ?? 0) - money);
+        return { ...offer, left, missing: missing || undefined, enabled: left !== 0 && missing === 0 };
+      }),
+      wants: known(shop.wants)
+        .filter((offer) => offer.owned > 0)
+        .map(({ def, price, owned }) => ({ def, price, owned, enabled: true })),
+    };
   }
 
   /** Every command starts here: nothing works after the game is over, old notices go away. */
@@ -648,7 +733,7 @@ export class Game {
     this.emit({ kind: 'statChanged', stat, by: value - before });
   }
 
-  private setCounter(id: CounterId, value: number): void {
+  private setCounter(id: CounterId, value: number, silent = false): void {
     const def = this.index.counters.get(id);
     if (!def || !Number.isFinite(value)) return;
     const before = this.state.counters[id] ?? def.start;
@@ -656,6 +741,6 @@ export class Game {
     if (def.max !== undefined) value = Math.min(def.max, value);
     if (value === before) return;
     this.state.counters[id] = value;
-    this.emit({ kind: 'counterChanged', counter: id, by: value - before });
+    if (!silent) this.emit({ kind: 'counterChanged', counter: id, by: value - before });
   }
 }

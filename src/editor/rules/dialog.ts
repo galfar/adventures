@@ -82,7 +82,7 @@ function buildLists(ctx: EditorContext, rule: Rule): Lists {
  * or undefined when the author changed their mind. Everything else about it (picture, bonus,
  * icon) can wait for the lists in the top bar.
  */
-function askNewThing(ctx: EditorContext, kind: NewThing): Promise<string | undefined> {
+export function askNewThing(ctx: EditorContext, kind: NewThing): Promise<string | undefined> {
   const { t } = ctx;
   const isItem = kind === 'item';
   return new Promise((resolve) => {

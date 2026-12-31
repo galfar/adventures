@@ -178,6 +178,8 @@ export class RobotTest {
         continue;
       }
       const choices = view.actions.filter((action) => action.enabled && !broken.has(action.id));
+      // With no other way on, the shop may sell what opens one.
+      if (this.maybeTrade(game, view, choices.length === 0 && view.status !== 'deadEnd')) continue;
       if (choices.length === 0) {
         result = 'stuck';
         break;
@@ -214,15 +216,27 @@ export class RobotTest {
     return game.useItem(usable[Math.floor(this.random() * usable.length)]!.def.id);
   }
 
+  /** Buys something new rather than more of the same; sells now and then. */
+  private maybeTrade(game: Game, { shop }: GameView, must: boolean): boolean {
+    const offers = [
+      ...(shop?.goods ?? []).filter((offer) => offer.enabled).map((offer) => ({ weight: 1 / (1 + offer.owned) ** 2, run: () => game.buy(offer.def.id) })),
+      ...(shop?.wants ?? []).map((offer) => ({ weight: 0.3, run: () => game.sell(offer.def.id) })),
+    ];
+    if (offers.length === 0 || !(must || this.chance(0.35))) return false;
+    return offers[this.weighted(offers.map((offer) => offer.weight))]!.run();
+  }
+
   /** At random, but what was already picked in this game is less tempting, as it is for people. */
   private leastUsedHere(choices: ActionView[], game: Game): ActionId {
     const weights = choices.map((choice) => 1 / (1 + (game.state.done[choice.id] ?? 0)) ** 2);
+    return choices[this.weighted(weights)]!.id;
+  }
+
+  /** A random position in the list; twice the weight means twice as often. */
+  private weighted(weights: number[]): number {
     let rest = this.random() * weights.reduce((sum, weight) => sum + weight, 0);
-    for (let i = 0; i < choices.length; i++) {
-      rest -= weights[i]!;
-      if (rest < 0) return choices[i]!.id;
-    }
-    return choices.at(-1)!.id;
+    const index = weights.findIndex((weight) => (rest -= weight) < 0);
+    return index < 0 ? weights.length - 1 : index;
   }
 
   /** How many steps each page is from one missed page or choice, along the links of the map. */

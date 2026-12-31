@@ -81,32 +81,18 @@
       "text": "Nade dveřmi cinkne zvonek. Obchod voní kůží, svíčkami a sýrem a od stropu visí tolik věcí, že musíš sklonit hlavu.\n\nKulatý muž za pultem si mne ruce. „Štíty, lektvary, to nejlepší v Dubnici! Samozřejmě jen za zlato.“",
       "extraTexts": [
         {
-          "when": { "type": "did", "action": "shop-shield" },
+          "when": { "type": "hasItem", "item": "shield" },
           "text": "Na stěně, kde visel tvůj štít, zůstalo světlé kulaté místo."
         }
       ],
+      "shop": {
+        "counter": "gold",
+        "goods": [
+          { "item": "shield", "price": 8, "stock": 1 },
+          { "item": "potion", "price": 4 }
+        ]
+      },
       "actions": [
-        {
-          "id": "shop-shield",
-          "label": "Koupit dřevěný štít (8 zlatých)",
-          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 8 },
-          "lockedHint": "Potřebuješ 8 zlatých.",
-          "once": true,
-          "effects": [
-            { "type": "changeCounter", "counter": "gold", "by": -8 },
-            { "type": "giveItem", "item": "shield" }
-          ]
-        },
-        {
-          "id": "shop-potion",
-          "label": "Koupit léčivý lektvar (4 zlaté)",
-          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 4 },
-          "lockedHint": "Potřebuješ 4 zlaté.",
-          "effects": [
-            { "type": "changeCounter", "counter": "gold", "by": -4 },
-            { "type": "giveItem", "item": "potion" }
-          ]
-        },
         {
           "id": "shop-ask",
           "label": "Viděl jste ty gobliny?",

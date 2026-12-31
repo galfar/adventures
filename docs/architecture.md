@@ -97,12 +97,14 @@ Summary:
   turns off going back after death).
 - **Page**: `text` and `actions[]` are all a simple page needs. Optional: `title`, `image`,
   `extraTexts[]` (text shown under a condition), `onFirstVisit` / `onEveryVisit` effects,
-  `combat`, `ending`, `pos` (place on the editor map).
+  `combat`, `shop`, `ending`, `pos` (place on the editor map).
 - **Action**: `label` and `target`. Optional: `when` (condition), `lockedHint` (show the action
   greyed out with an explanation instead of hiding it), `effects`, `once`. An action without a
   target keeps the hero on the page ("take the key", "buy a potion").
 - **Combat**: an `enemy` (name, picture, hit points, attack, defense) and what happens on
   `onWin`, `onLose`, and optionally `flee`.
+- **Shop**: the `counter` used as money, `goods[]` the hero can buy (`item`, `price`, and
+  optionally `stock`) and `wants[]` the hero can sell (`item`, `price`).
 - **Item**: name, description, picture, a passive `bonus` to attack or defense, and optionally
   `use` effects (a potion).
 - **Counter**: a named number the author defines, such as gold or score.
@@ -170,7 +172,7 @@ the data as
 `Game` in [src/shared/engine/game.ts](../src/shared/engine/game.ts) is the whole rulebook.
 
 - **Commands** change the game: `start(choice)`, `act(actionId)`, `fightRound()`,
-  `finishCombat()`, `flee()`, `useItem(itemId)`, `moveOn()`, `goBack()`. A command that is not allowed
+  `finishCombat()`, `flee()`, `useItem(itemId)`, `buy(itemId)`, `sell(itemId)`, `moveOn()`, `goBack()`. A command that is not allowed
   right now does nothing and returns `false`.
 - **Results are read where they happen.** When a command's effects say something (a `message`)
   and then lead to another page, the hero does not move yet: `state.moveTo` holds the next page,
@@ -270,7 +272,7 @@ allows cross-origin requests (CORS).
 - **Hero creation**: pick a profession, pick the starting items. Skipped when the story has
   neither.
 - **Game**: status bar (hit points, attack, defense, visible counters, bag), the picture, the
-  text, the page's log (what happened here, with "➤" lines for the picked choices), then either the fight, the choices, or "Continue ➜" after a result. Endings and death show a closing block
+  text, the shop, the page's log (what happened here, with "➤" lines for the picked choices), then either the fight, the choices, or "Continue ➜" after a result. Endings and death show a closing block
   with "Play again"; after death also "Back to the last choice".
 - **Bag**: items with descriptions and bonuses, and "Use" for usable items. It can stay in sight, see below.
 - **Journey** (📜 in the menu): every page read in this game, with what happened there and the picked
@@ -288,6 +290,28 @@ six-sided die, adds the value (attack and defense with item bonuses; leave `add`
 and runs `then` when the sum is at least `need`. Unlike `chance`, the player sees it: the page's log
 shows the die, the sum, the number needed and the result. When the check leads to another page, the
 hero waits for "Continue", as after a message. Players from before this feature skip the whole effect.
+
+### Shops
+
+```json
+"shop": {
+  "counter": "gold",
+  "goods": [{ "item": "shield", "price": 8, "stock": 1 }, { "item": "potion", "price": 4 }],
+  "wants": [{ "item": "pelt", "price": 3 }]
+}
+```
+
+A page's shop is a shelf between the text and the choices: picture, name, bonuses and description of
+each item, and a button with the price. What the hero cannot afford says how much is missing.
+What the hero can sell is shown only while the hero carries it.
+
+- One tap buys or sells one piece. The page's log gets one line for it, and the shelf stays where it is.
+- The shop is closed during a fight, while a result waits for "Continue", and on endings.
+- `state.bought` counts the pieces bought on each page, for `stock`. Selling does not refill it.
+- A page whose choices are all locked is not a dead end while something can still be bought or sold: it
+  may be the key. A page with a shop and no choices at all is one.
+- There is no "bought" condition: ask whether the hero has the item.
+- Players from before this feature show the page without its shop.
 
 ### Saving
 
@@ -407,7 +431,7 @@ Nothing plays sound yet. The design leaves room for it without changing what exi
 |---|---|
 | Project list: new, open, copy, delete to a list it can be put back from, start from an example | "Save as a file": one HTML file or a ZIP; "open an adventure file" on the project list |
 | Map: pages and arrows, pan, zoom, drag pages, drag-to-connect, drag-to-create | "Tidy up" automatic layout of the map |
-| Page panel: name, text, picture, choices, fight, ending, start page, extra texts | |
+| Page panel: name, text, picture, choices, fight, shop, ending, start page, extra texts | |
 | Blocks for the rules of a choice, arrival effects, fight outcomes, extra-text conditions and item use, with new items and counters created from a block's drop-down list | |
 | Lists of items, counters, and the hero with professions (top bar: 🎒 🔢 🧙) | |
 | Story settings: name, author, description, language, look, cover | |
@@ -447,7 +471,7 @@ The rest of this section describes the design; where the built part differs, it 
 
 - **Map** (centre): pages are boxes, choices are labelled arrows. Dragging from a page into
   empty space creates a new page and the choice leading to it in one move. Dragging onto another
-  page links them. Badges mark the start page, endings, fights and hints. Pan, zoom, and an
+  page links them. Badges mark the start page, endings, fights, shops and hints. Pan, zoom, and an
   "tidy up" button. Built with SVG and pointer events so it works with mouse and touch.
   Arrows bend away from each other, and further out where needed so that each arrow's text
   is clear of every page box and of the texts already drawn (pages standing side by side get
@@ -455,6 +479,8 @@ The rest of this section describes the design; where the built part differs, it 
 - **Page panel** (right): text, picture, choices, and optional sections for fight, extra texts
   and "when the hero arrives" effects. A choice is a label and a target page chosen from a list.
   A small ◆ button on a choice opens its blocks.
+- **Shop**: "Add a shop" takes the money other shops use, or else the first counter; a story without
+  counters gets "Gold", starting at 10. New items and counters can be made right in the lists.
 - **Copying** (on trial): ⧉ on a choice puts a copy right after it, rules included.
   "Make a copy of this page" copies a page with all its choices next to it; whatever inside
   it referred to the page itself or to its own choices now refers to the copy. In the block
@@ -593,7 +619,8 @@ fight). Neither exists in a normal game or in exports.
 - **What this page needs.** Playing from a page, the hero screen adds "🛠 Testing this page":
   - It lists what that page's conditions ask about, with values that make them true:
     items and how many, counters, stats, and "already picked" / "has been to" / "won the
-    fight at" for other pages. For example, "Gold ≥ 8" gives 8.
+    fight at" for other pages. For example, "Gold ≥ 8" gives 8. A shop adds enough money for
+    its dearest item, and one of each thing the hero can sell there.
   - The page's own choices and its own fight are left out, because those are what is being
     tested.
   - `pageNeeds()` in `src/shared/engine/needs.ts` reads the page. The result is passed to
@@ -611,6 +638,7 @@ or went round in circles; victories by profession; how often each fight was won;
 pages; and pages and choices no robot got to. Everything about a page opens it.
 
 - The playing is in `robots.ts` (no screen, tested), the report in `robotDialog.ts`.
+- In a shop robots mostly buy what they do not have yet, and sell now and then.
 - Robots prefer choices they have not picked in this game, drink potions when hurt and sometimes run
   from a fight that goes badly. They do not read, so the numbers are lower than a person's; they are good
   for comparing (this fight with that one, before a change with after it).

@@ -63,6 +63,17 @@ export const en = {
   fightFled: 'You ran away.',
   next: 'Continue',
 
+  // Shop
+  forSale: 'For sale',
+  youCanSell: 'You can sell',
+  buyItem: 'Buy: {item}',
+  sellItem: 'Sell: {item}',
+  free: 'free',
+  stockLeft: 'Left: {n}',
+  soldOut: 'Sold out',
+  moneyMissing: 'You need {price} more',
+  inBag: 'In your bag: {n}',
+
   // Endings
   theEnd: 'The End',
   victory: 'Victory!',
@@ -85,6 +96,8 @@ export const en = {
   checkSuccess: 'Success!',
   checkFail: 'Not enough.',
   itemUsed: 'You used: {item}',
+  bought: 'You bought: {item}',
+  sold: 'You sold: {item}',
   brokenLink: 'This path is not finished yet.',
 
   // Play-testing from the editor (never shown in a normal game)

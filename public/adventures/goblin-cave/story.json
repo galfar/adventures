@@ -81,32 +81,18 @@
       "text": "A bell rings above the door. The shop smells of leather, candles and cheese, and things hang from the ceiling so low that you have to duck.\n\nA round man behind the counter rubs his hands. \"Shields, potions, the best in Oakham! Only for gold, of course.\"",
       "extraTexts": [
         {
-          "when": { "type": "did", "action": "shop-shield" },
+          "when": { "type": "hasItem", "item": "shield" },
           "text": "There is a pale round spot on the wall where your shield used to hang."
         }
       ],
+      "shop": {
+        "counter": "gold",
+        "goods": [
+          { "item": "shield", "price": 8, "stock": 1 },
+          { "item": "potion", "price": 4 }
+        ]
+      },
       "actions": [
-        {
-          "id": "shop-shield",
-          "label": "Buy a wooden shield (8 gold)",
-          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 8 },
-          "lockedHint": "You need 8 gold.",
-          "once": true,
-          "effects": [
-            { "type": "changeCounter", "counter": "gold", "by": -8 },
-            { "type": "giveItem", "item": "shield" }
-          ]
-        },
-        {
-          "id": "shop-potion",
-          "label": "Buy a healing potion (4 gold)",
-          "when": { "type": "compare", "left": { "counter": "gold" }, "op": ">=", "right": 4 },
-          "lockedHint": "You need 4 gold.",
-          "effects": [
-            { "type": "changeCounter", "counter": "gold", "by": -4 },
-            { "type": "giveItem", "item": "potion" }
-          ]
-        },
         {
           "id": "shop-ask",
           "label": "Have you seen the goblins?",

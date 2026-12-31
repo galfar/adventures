@@ -1,5 +1,5 @@
 import { findValue, placeholderNames } from './placeholders.ts';
-import type { Condition, Effect, ItemId, Outcome, Page, PageId, StartingKit, Story, Value } from './types.ts';
+import type { Condition, Effect, ItemId, Outcome, Page, PageId, ShopOffer, StartingKit, Story, Value } from './types.ts';
 import { FORMAT_VERSION } from './types.ts';
 
 /**
@@ -39,6 +39,16 @@ function repairStats(raw: unknown, defaults: { hp: number; attack: number; defen
   const stats = (typeof raw === 'object' && raw !== null ? raw : {}) as typeof defaults;
   for (const key of ['hp', 'attack', 'defense'] as const) if (!Number.isFinite(stats[key])) stats[key] = defaults[key];
   return stats;
+}
+
+/** A shop's list with a usable price everywhere; a stock that is not a number means "no limit". */
+function repairOffers(raw: ShopOffer[] | undefined): ShopOffer[] {
+  const offers = objects(raw);
+  for (const offer of offers) {
+    offer.price = Number.isFinite(offer.price) ? Math.max(0, offer.price) : 0;
+    if (!Number.isFinite(offer.stock)) delete offer.stock;
+  }
+  return offers;
 }
 
 /**
@@ -90,6 +100,10 @@ export function normalizeStory(raw: unknown): Story {
       const enemy = (page.combat.enemy ??= { name: '', hp: 8, attack: 2, defense: 1 });
       enemy.name ??= '';
       repairStats(enemy, { hp: 8, attack: 2, defense: 1 });
+    }
+    if (page.shop) {
+      page.shop.goods = repairOffers(page.shop.goods);
+      if (page.shop.wants) page.shop.wants = repairOffers(page.shop.wants);
     }
   });
   story.startPage ??= story.pages[0]?.id ?? '';
@@ -260,6 +274,10 @@ export function validateStory(story: Story): Problem[] {
     links.set(page.id, parts.targets);
     checkEffects(parts.effects, { pageId: page.id });
     checkConditions(parts.conditions, { pageId: page.id });
+    if (page.shop) {
+      checkCounter(page.shop.counter, { pageId: page.id });
+      for (const offer of [...page.shop.goods, ...(page.shop.wants ?? [])]) checkItem(offer.item, { pageId: page.id });
+    }
     checkTexts(
       [page.text, ...(page.extraTexts ?? []).map((extra) => extra.text), ...page.actions.flatMap((action) => [action.label, action.lockedHint])],
       parts.effects,

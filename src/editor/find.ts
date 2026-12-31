@@ -1,5 +1,5 @@
 import { findValue, placeholderNames } from '../shared/format/placeholders.ts';
-import type { Condition, CounterId, Effect, ItemId, Page, PageId, ProfessionId, StartingKit, Story, Value } from '../shared/format/types.ts';
+import type { Condition, CounterId, Effect, ItemId, Page, PageId, ProfessionId, Shop, StartingKit, Story, Value } from '../shared/format/types.ts';
 import { forEachCondition, forEachEffect } from '../shared/format/validate.ts';
 
 /**
@@ -21,6 +21,7 @@ export type Place =
   | 'afterWin'
   | 'afterLose'
   | 'afterFlee'
+  | 'shop'
   | 'item'
   | 'itemUse'
   | 'counter'
@@ -28,7 +29,7 @@ export type Place =
   | 'start';
 
 /** What is done with an item or a counter there. */
-export type Use = 'give' | 'take' | 'ask' | 'change' | 'show' | 'start' | 'choose';
+export type Use = 'give' | 'take' | 'ask' | 'change' | 'show' | 'start' | 'choose' | 'buy' | 'sell' | 'pay';
 
 export interface Hit {
   place: Place;
@@ -57,6 +58,7 @@ type Where = Omit<Hit, 'snippet' | 'uses'>;
 interface Visitor {
   text(text: string | undefined, where: Where): void;
   rule(when: Condition | undefined, effects: Effect[] | undefined, where: Where): void;
+  shop?(shop: Shop, where: Where): void;
 }
 
 /** Calls the visitor for every text and every rule of the story, in reading order. */
@@ -74,7 +76,7 @@ function walk(story: Story, visitor: Visitor): void {
   }
 }
 
-function walkPage(page: Page, { text, rule }: Visitor): void {
+function walkPage(page: Page, { text, rule, shop }: Visitor): void {
   const pageId = page.id;
   text(page.title, { place: 'title', pageId, focus: 'title' });
   text(page.text, { place: 'text', pageId, focus: 'text' });
@@ -98,6 +100,7 @@ function walkPage(page: Page, { text, rule }: Visitor): void {
     rule(undefined, page.combat.onLose?.effects, { ...where, place: 'afterLose' });
     rule(undefined, page.combat.flee?.effects, { ...where, place: 'afterFlee' });
   }
+  if (page.shop) shop?.(page.shop, { place: 'shop', pageId, focus: 'shop-money' });
 }
 
 // ---- Words ----------------------------------------------------------------------------
@@ -192,6 +195,13 @@ export function findUses(story: Story, thing: Thing): Hit[] {
         else if (effect.type === 'diceCheck' && isIt(effect.add)) uses.add('ask');
         else if (effect.type === 'message' && shows(effect.text)) uses.add('show');
       });
+      add(where, uses);
+    },
+    shop: (shop, where) => {
+      const uses = new Set<Use>();
+      if (shop.goods.some((offer) => isItem(offer.item))) uses.add('buy');
+      if (shop.wants?.some((offer) => isItem(offer.item))) uses.add('sell');
+      if (isCounter(shop.counter)) uses.add('pay');
       add(where, uses);
     },
   });

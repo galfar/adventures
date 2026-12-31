@@ -408,3 +408,38 @@ test('find uses: a dice check asks about what it adds', async () => {
   story.pages[0]!.onFirstVisit = [{ type: 'diceCheck', add: { counter: 'luck' }, need: 4, then: [] }];
   assert.deepEqual(findUses(story, { kind: 'counter', id: 'luck' }).map((hit) => [hit.place, hit.uses]), [['firstVisit', ['ask']]]);
 });
+
+test('a new shop finds its money, and its uses are found', async () => {
+  const { addShop } = await import('../src/editor/ops.ts');
+  const { findUses } = await import('../src/editor/find.ts');
+  const doc = newDoc();
+  addShop(doc, 'start', 'Gold');
+  const { story } = doc;
+  const gold = story.counters[0]!;
+  assert.deepEqual([gold.name, gold.start, gold.icon], ['Gold', 10, '💰']);
+  const page = story.pages[0]!;
+  assert.deepEqual({ ...page.shop }, { counter: gold.id, goods: [] });
+
+  const key = addItem(doc, 'Key');
+  page.shop = { counter: gold.id, goods: [{ item: key.id, price: 5 }], wants: [{ item: key.id, price: 2 }] };
+  assert.deepEqual(findUses(story, { kind: 'item', id: key.id }).map((hit) => [hit.place, hit.uses]), [['shop', ['buy', 'sell']]]);
+  assert.deepEqual(findUses(story, { kind: 'counter', id: gold.id }).map((hit) => [hit.place, hit.uses]), [['shop', ['pay']]]);
+
+  // The next shop uses the same money, even when it is not the first counter.
+  story.counters.unshift({ id: 'score', name: 'Score', start: 0 });
+  story.pages.push({ id: 'b', text: '', actions: [] });
+  addShop(doc, 'b', 'Gold');
+  assert.equal(story.pages[1]!.shop!.counter, gold.id);
+});
+
+test('robots buy the key that opens the only way on', async () => {
+  const doc = newDoc();
+  const key = addItem(doc, 'Key');
+  const gold = addCounter(doc, 'Gold', 5);
+  const [start] = doc.story.pages;
+  start!.shop = { counter: gold.id, goods: [{ item: key.id, price: 5, stock: 1 }] };
+  start!.actions = [{ id: 'door', label: '', target: 'end', when: { type: 'hasItem', item: key.id } }];
+  doc.story.pages.push({ id: 'end', text: '', actions: [], ending: 'victory' });
+  const report = await robotReport(doc.story);
+  assert.deepEqual([report.stuck, report.endings[0]!.count], [[], report.games]);
+});

@@ -578,6 +578,50 @@ p {
   color: var(--bad);
 }
 
+/* ---- Shop ---------------------------------------------------------------------- */
+
+.shop {
+  margin-top: 1.2rem;
+}
+
+.shop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.shop h3,
+.shop h4 {
+  margin: 0;
+}
+
+.shop h4 {
+  margin-top: 0.9rem;
+  font-family: var(--font-title);
+  color: var(--title-ink);
+}
+
+.shop .bag-items {
+  margin-top: 0.5rem;
+}
+
+.shop-money,
+.offer-price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.offer-price {
+  justify-content: center;
+  min-width: 5rem;
+}
+
+.offer-notes {
+  font-size: 0.88em;
+  font-style: italic;
+}
+
 /* ---- Endings ------------------------------------------------------------------- */
 
 .finale {

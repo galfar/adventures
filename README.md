@@ -9,7 +9,7 @@ A framework for making and playing gamebook-style adventures, aimed at young aut
 
 An adventure is a set of pages with text, an optional picture and choices that lead to
 other pages. Choices can depend on conditions ("has the key", "already visited the cave"),
-pages can hold dice-roll fights, and the hero carries items, stats and counters such as gold.
+pages can hold dice-roll fights and shops, and the hero carries items, stats and counters such as gold.
 
 It has three parts that share one story format:
 

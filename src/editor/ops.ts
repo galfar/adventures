@@ -165,6 +165,23 @@ export function addCounter(doc: EditorDoc, name = '', start = 0): CounterDef {
   return counter;
 }
 
+/**
+ * Gives a page an empty shop. The money is what other shops use, or else the first counter;
+ * a story without counters gets one, with something in it so that the shop can be tried out.
+ */
+export function addShop(doc: EditorDoc, pageId: PageId, moneyName: string): void {
+  const { story } = doc;
+  const page = findPage(story, pageId);
+  if (!page || page.shop) return;
+  const known = (id: string | undefined) => story.counters.find((counter) => counter.id === id);
+  let money = story.pages.map((p) => known(p.shop?.counter)).find(Boolean) ?? story.counters[0];
+  if (!money) {
+    money = addCounter(doc, moneyName, 10);
+    money.icon = '💰';
+  }
+  page.shop = { counter: money.id, goods: [] };
+}
+
 /** Puts a copy of a choice right after it. Its rules are copied too. */
 export function duplicateAction(doc: EditorDoc, pageId: PageId, actionId: ActionId): Action | undefined {
   const actions = findPage(doc.story, pageId)?.actions;

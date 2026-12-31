@@ -1,11 +1,11 @@
 import type { EditorDoc } from '../shared/db.ts';
 import { h } from '../shared/dom.ts';
 import { findValue } from '../shared/format/placeholders.ts';
-import type { Action, ConditionalText, Page, PageId, Value } from '../shared/format/types.ts';
+import type { Action, ConditionalText, Page, PageId, ShopOffer, Value } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
-import { addAction, addPage, deletePage, duplicateAction, duplicatePage, findPage, moveAction, spotNear } from './ops.ts';
+import { addAction, addPage, addShop, deletePage, duplicateAction, duplicatePage, findPage, moveAction, spotNear } from './ops.ts';
 import type { Rule } from './rules/convert.ts';
-import { openRules, type RuleTarget } from './rules/dialog.ts';
+import { askNewThing, openRules, type RuleTarget } from './rules/dialog.ts';
 import type { ChangeOptions } from './store.ts';
 
 /**
@@ -372,6 +372,129 @@ export function buildPanel(ctx: EditorContext): Child[] {
         ),
       ];
 
+  const shop = page.shop;
+  /** One list of the shop: what it sells, or what it buys from the hero. */
+  const offers = (list: 'goods' | 'wants') => {
+    const current = shop?.[list] ?? [];
+    const taken = (itemId: string) => (findPage(ctx.story, id)?.shop?.[list] ?? []).some((offer) => offer.item === itemId);
+    const editOffer = (itemId: string, mutate: (offer: ShopOffer) => void, options?: ChangeOptions) =>
+      edit((p) => {
+        const offer = p.shop?.[list]?.find((o) => o.item === itemId);
+        if (offer) mutate(offer);
+      }, options);
+    const row = (offer: ShopOffer) => {
+      const key = `${list}:${offer.item}`;
+      const options = [
+        // Each item only once, so the ones in the other rows are not offered.
+        ...story.items.filter((item) => item.id === offer.item || !taken(item.id)).map((item) => ({ value: item.id, label: item.name || t('unnamed') })),
+        { value: '+', label: `➕ ${t('bNewItem')}` },
+      ];
+      if (!story.items.some((item) => item.id === offer.item)) options.push({ value: offer.item, label: t('bDeleted') });
+      const picker = select(options, offer.item, `shop-item:${key}`, async (value) => {
+        const picked = value === '+' ? await askNewThing(ctx, 'item') : value;
+        if (picked !== undefined && !taken(picked)) {
+          editOffer(offer.item, (o) => void (o.item = picked));
+          ctx.focusField(`shop-price:${list}:${picked}`);
+        } else picker.value = offer.item;
+      });
+      picker.setAttribute('aria-label', t('itemName'));
+      const stock = h('input', {
+        type: 'number',
+        inputmode: 'numeric',
+        min: 1,
+        max: 999,
+        placeholder: t('stockNoLimit'),
+        'data-key': `shop-stock:${key}`,
+        oninput: () => {
+          const number = Math.round(Number(stock.value));
+          editOffer(offer.item, (o) => {
+            if (stock.value !== '' && number >= 1) o.stock = Math.min(999, number);
+            else delete o.stock;
+          }, typing(`shop-stock:${key}`));
+        },
+      });
+      stock.value = String(offer.stock ?? '');
+      return h(
+        'div',
+        { class: 'choice' },
+        h(
+          'div',
+          { class: 'choice-main' },
+          picker,
+          h(
+            'div',
+            { class: 'number-row' },
+            field(t('price'), numberInput(offer.price, `shop-price:${key}`, 0, 9999, (value) => editOffer(offer.item, (o) => void (o.price = value), typing(`shop-price:${key}`)))),
+            list === 'goods' && field(t('stock'), stock),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'choice-tools' },
+          h(
+            'button',
+            {
+              class: 'tool',
+              type: 'button',
+              title: t('removeOffer'),
+              'aria-label': t('removeOffer'),
+              onclick: () =>
+                edit((p) => {
+                  if (!p.shop) return;
+                  const rest = (p.shop[list] ?? []).filter((o) => o.item !== offer.item);
+                  if (list === 'wants' && rest.length === 0) delete p.shop.wants;
+                  else p.shop[list] = rest;
+                }),
+            },
+            '🗑',
+          ),
+        ),
+      );
+    };
+    return [
+      current.map(row),
+      h(
+        'button',
+        {
+          class: 'action',
+          type: 'button',
+          onclick: async () => {
+            const item = story.items.find((i) => !taken(i.id))?.id ?? (await askNewThing(ctx, 'item'));
+            if (item === undefined || taken(item)) return;
+            edit((p) => {
+              if (p.shop) (p.shop[list] ??= []).push({ item, price: 5 });
+            });
+            ctx.focusField(`shop-item:${list}:${item}`);
+          },
+        },
+        `＋ ${t(list === 'goods' ? 'addGoods' : 'addWants')}`,
+      ),
+    ];
+  };
+  const money = shop && story.counters.find((counter) => counter.id === shop.counter);
+  const shopForm = () => {
+    const options = [
+      ...story.counters.map((counter) => ({ value: counter.id, label: `${counter.icon ?? ''} ${counter.name || t('unnamed')}`.trim() })),
+      { value: '+', label: `➕ ${t('bNewCounter')}` },
+    ];
+    if (!money) options.push({ value: shop!.counter, label: t('bDeleted') });
+    const picker = select(options, shop!.counter, 'shop-money', async (value) => {
+      const picked = value === '+' ? await askNewThing(ctx, 'counter') : value;
+      if (picked === undefined) picker.value = shop!.counter;
+      else edit((p) => void (p.shop && (p.shop.counter = picked)));
+    });
+    return [
+      field(t('shopMoney'), picker),
+      money && h('p', { class: 'field-note' }, t('shopMoneyStart', { n: money.start })),
+      h('h4', null, t('shopGoods')),
+      offers('goods'),
+      h('h4', null, t('shopWants')),
+      h('p', { class: 'field-note' }, t('shopWantsHelp')),
+      offers('wants'),
+      h('button', { class: 'action', type: 'button', onclick: () => edit((p) => void delete p.shop) }, t('removeShop')),
+    ];
+  };
+
   const arrival = (['onFirstVisit', 'onEveryVisit'] as const).map((part) => {
     const button = rulesButton(ctx, t(part === 'onFirstVisit' ? 'firstVisit' : 'everyVisit'), page[part]?.length ?? 0, () => ({
       title: `${t('arrival')}: ${t(part === 'onFirstVisit' ? 'firstVisit' : 'everyVisit')}`,
@@ -490,6 +613,15 @@ export function buildPanel(ctx: EditorContext): Child[] {
       ),
     ),
     h('section', { class: 'section' }, h('h3', null, t('fight')), fight),
+    h(
+      'section',
+      { class: 'section shop-form' },
+      h('h3', null, t('shop')),
+      h('p', { class: 'field-note' }, t('shopHelp')),
+      shop
+        ? shopForm()
+        : h('button', { class: 'action', type: 'button', onclick: () => ctx.change((doc) => addShop(doc, id, t('counterExample'))) }, `🛒 ${t('addShop')}`),
+    ),
     h('section', { class: 'section' }, h('h3', null, t('arrival')), h('p', { class: 'field-note' }, t('arrivalHelp')), h('div', { class: 'button-row' }, arrival)),
     h(
       'section',

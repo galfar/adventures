@@ -59,6 +59,17 @@ export const cs: Messages = {
   fightFled: 'Útěk se povedl.',
   next: 'Pokračovat',
 
+  // Shop
+  forSale: 'Na prodej',
+  youCanSell: 'Můžeš prodat',
+  buyItem: 'Koupit: {item}',
+  sellItem: 'Prodat: {item}',
+  free: 'zdarma',
+  stockLeft: 'Zbývá: {n}',
+  soldOut: 'Vyprodáno',
+  moneyMissing: 'Chybí ti {price}',
+  inBag: 'V batohu: {n}',
+
   theEnd: 'Konec',
   victory: 'Vítězství!',
   defeat: 'Porážka',
@@ -79,6 +90,8 @@ export const cs: Messages = {
   checkSuccess: 'Povedlo se!',
   checkFail: 'Nestačí to.',
   itemUsed: 'Používáš: {item}',
+  bought: 'Kupuješ: {item}',
+  sold: 'Prodáváš: {item}',
   brokenLink: 'Tahle cesta ještě není hotová.',
 
   testTitle: '🛠 Testování této stránky',

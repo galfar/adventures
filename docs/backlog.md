@@ -33,7 +33,7 @@ Each of these extends the story format, which must stay backward compatible.
 - **Hero's name**: the player types it at the start, and the story can use it.
 - **Dice checks** (done): "Roll a die + attack, you need 8", with a visible roll. Feels more like a
   gamebook than the hidden "chance" block.
-- **Shops**: a simple form for item, price and counter, instead of building each purchase
+- **Shops** (done): a simple form for item, price and counter, instead of building each purchase
   from blocks.
 
 ## Suggested order

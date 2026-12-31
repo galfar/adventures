@@ -100,6 +100,11 @@ export function pageNeeds(story: Story, pageId: PageId): PageNeeds {
     effects(action.effects);
   }
   for (const extra of page.extraTexts ?? []) condition(extra.when);
+  if (page.shop) {
+    // Enough money for anything here, and something to sell.
+    want(needs.counters, page.shop.counter, Math.max(0, ...page.shop.goods.map((offer) => offer.price)));
+    for (const offer of page.shop.wants ?? []) wantItem(offer.item, 1);
+  }
   effects(page.onFirstVisit);
   effects(page.onEveryVisit);
   effects(page.combat?.onWin?.effects);

@@ -170,6 +170,7 @@ export class MapView {
             page.id === story.startPage && h('span', { title: ctx.t('startBadge') }, '🚩'),
             page.image && h('span', null, '🖼️'),
             page.combat && h('span', null, '⚔️'),
+            page.shop && h('span', null, '🛒'),
             page.ending && h('span', null, page.ending === 'victory' ? '🏆' : page.ending === 'defeat' ? '💀' : '🔚'),
             hint && h('span', { class: 'node-hint', title: hint }, '⚠️'),
           ),

@@ -832,3 +832,88 @@ test('dice checks: the sum decides, the roll is shown, and the hero waits to rea
   assert.equal(game.view().page.id, 'b');
   assert.deepEqual(validateStory(story).map((p) => [p.code, p.ref]), [['unknownCounter', 'gone']]);
 });
+
+test('shops: buying and selling for a counter, with stock and prices the hero must be able to pay', () => {
+  const story = miniStory(
+    [
+      {
+        id: 'shop',
+        text: '',
+        shop: {
+          counter: 'gold',
+          goods: [
+            { item: 'sword', price: 3, stock: 1 },
+            { item: 'potion', price: 2 },
+            { item: 'potion', price: 0 },
+            { item: 'gone', price: 0 },
+          ],
+          wants: [{ item: 'key', price: 4 }],
+        },
+        actions: [
+          { id: 'fight', label: 'Fight', when: { type: 'hasItem', item: 'sword' }, target: 'end' },
+          { id: 'wait', label: 'Wait', effects: [{ type: 'message', text: 'Bye' }], target: 'end' },
+        ],
+      },
+      { id: 'end', text: '', actions: [], ending: 'victory', shop: { counter: 'gold', goods: [{ item: 'potion', price: 0 }] } },
+    ],
+    { hero: { stats: { hp: 10, attack: 3, defense: 1 }, items: [{ item: 'key' }] } },
+  );
+  assert.deepEqual(validateStory(story).map((p) => p.code), ['unknownItem']);
+  const game = new Game(story);
+  game.start({}, 1);
+  const shelf = () => game.view().shop!.goods.map((o) => [o.def.id, o.price, o.enabled, o.left, o.missing]);
+  assert.deepEqual(shelf(), [['sword', 3, true, 1, undefined], ['potion', 2, true, undefined, undefined]]);
+
+  assert.equal(game.buy('sword'), true);
+  assert.deepEqual([game.state.counters.gold, game.view().hero.attack], [0, 5]);
+  assert.deepEqual(game.view().notices, [{ kind: 'bought', item: 'sword', counter: 'gold', price: 3 }]);
+  assert.deepEqual(shelf(), [['sword', 3, false, 0, 3], ['potion', 2, false, undefined, 2]]);
+  assert.equal(game.buy('potion'), false, 'no money');
+
+  assert.equal(game.sell('key'), true);
+  assert.deepEqual(game.view().shop!.wants, [], 'the only key is sold');
+  assert.equal(game.sell('key'), false);
+  assert.equal(game.state.counters.gold, 4);
+  assert.equal(game.buy('sword'), false, 'sold out');
+  assert.equal(game.sell('sword'), false, 'the shop does not want it');
+
+  // What was sold stays sold after a reload.
+  const saved: GameState = JSON.parse(JSON.stringify(game.state));
+  const later = new Game(story);
+  assert.equal(later.restore(saved), true);
+  assert.equal(later.view().shop!.goods[0]!.left, 0);
+
+  game.act('wait');
+  assert.equal(game.view().shop, undefined, 'closed while the result is read');
+  assert.equal(game.buy('potion'), false);
+  game.moveOn();
+  assert.equal(game.view().shop, undefined, 'closed on an ending');
+});
+
+test('shops: buying can open the only way on; the money may have its own minimum', () => {
+  const page: Page = {
+    id: 'a',
+    text: '',
+    shop: { counter: 'gold', goods: [{ item: 'key', price: 2 }] },
+    actions: [{ id: 'door', label: 'Door', when: { type: 'hasItem', item: 'key' }, target: 'a' }],
+  };
+  const game = new Game(miniStory([page]));
+  game.start();
+  assert.equal(game.view().status, 'playing');
+  game.buy('key');
+  assert.equal(game.view().actions[0]!.enabled, true);
+
+  const poor = new Game(miniStory([page], { counters: [{ id: 'gold', name: 'Gold', start: 3, min: 2 }] }));
+  poor.start();
+  assert.equal(poor.view().shop!.goods[0]!.missing, 1);
+  assert.equal(poor.view().status, 'deadEnd');
+
+  const noWayOut = new Game(miniStory([{ ...page, actions: [] }]));
+  noWayOut.start();
+  assert.equal(noWayOut.view().status, 'deadEnd');
+
+  const noMoney = miniStory([{ ...page, shop: { counter: 'shells', goods: [] } }]);
+  assert.ok(validateStory(noMoney).some((p) => p.code === 'unknownCounter' && p.pageId === 'a'));
+  const needs = pageNeeds(miniStory([{ ...page, shop: { counter: 'gold', goods: [{ item: 'key', price: 7 }], wants: [{ item: 'potion', price: 1 }] } }]), 'a');
+  assert.deepEqual([needs.counters.get('gold'), needs.items.get('potion')], [7, 1]);
+});

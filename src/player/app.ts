@@ -1,7 +1,7 @@
-import { Game, type CombatView, type GameView } from '../shared/engine/game.ts';
+import { Game, type CombatView, type GameView, type OfferView, type ShopView } from '../shared/engine/game.ts';
 import { pageNeeds, type TestKit } from '../shared/engine/needs.ts';
 import type { Notice, StrikeLog } from '../shared/engine/state.ts';
-import type { CounterId, Effect, ItemId, NamedValue, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
+import type { CounterDef, CounterId, Effect, ItemDef, ItemId, NamedValue, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
 import { confirmDialog, h, openDialog, renderText } from '../shared/dom.ts';
 import { newItems, panelFits, readBag, writeBag } from './bag.ts';
 import { translator, type Translate } from './i18n/index.ts';
@@ -440,6 +440,8 @@ export class PlayerApp {
         image && h('figure', { class: 'page-image' }, h('img', { src: image, alt: '' })),
         view.page.title && h('h2', { class: 'page-title' }, view.page.title),
         h('div', { class: 'page-text lead' }, view.texts.flatMap(renderText)),
+        // Above the log, so that the shelf does not move away under the finger with every purchase.
+        view.shop && this.shop(view.shop),
         // Everything that happened on this page, so a conversation stays readable.
         view.log.length > 0 &&
           h(
@@ -477,7 +479,9 @@ export class PlayerApp {
     );
     this.updateBag(added, scroll);
     // On the same page the log grows; keep the newest line on screen (phones).
-    if (!newPage) this.root.querySelector('.notices > :last-child')?.scrollIntoView({ block: 'nearest' });
+    // Not while shopping: the shelf shows the result itself, and it should stay where it is.
+    const last = view.notices.at(-1)?.kind;
+    if (!newPage && last !== 'bought' && last !== 'sold') this.root.querySelector('.notices > :last-child')?.scrollIntoView({ block: 'nearest' });
 
     if (silent) return;
     if (newPage) this.speech.stop();
@@ -610,6 +614,14 @@ export class PlayerApp {
       case 'itemUsed':
         text = t('itemUsed', { item: itemText(notice.item) });
         break;
+      case 'bought':
+      case 'sold': {
+        const def = index.counters.get(notice.counter);
+        const sum = def && notice.price > 0 ? ` (${notice.kind === 'bought' ? '−' : '+'}${this.money(def, notice.price)})` : '';
+        text = t(notice.kind, { item: itemText(notice.item) }) + sum;
+        tone = 'good';
+        break;
+      }
       case 'statChanged':
         text = `${t(notice.stat)} ${signed(notice.by)}`;
         tone = notice.by > 0 ? 'good' : 'bad';
@@ -631,6 +643,64 @@ export class PlayerApp {
         break;
     }
     return h('li', { class: `notice notice-${tone}` }, text);
+  }
+
+  /** "8 💰", or "8 Gold" for money without a symbol. */
+  private money(def: CounterDef, amount: number): string {
+    return `${amount} ${def.icon || def.name}`.trim();
+  }
+
+  /** The shelf with goods, and under it what the hero can sell here. */
+  private shop(shop: ShopView): HTMLElement | false {
+    const { t } = this;
+    const { counter, goods, wants } = shop;
+    if (goods.length === 0 && wants.length === 0) return false;
+    const list = (offers: OfferView[], kind: 'buy' | 'sell') =>
+      h(
+        'ul',
+        { class: 'bag-items' },
+        offers.map((offer) => {
+          const { def, price } = offer;
+          const notes = [
+            offer.left === 0 ? t('soldOut') : offer.left !== undefined && t('stockLeft', { n: offer.left }),
+            offer.left !== 0 && offer.missing !== undefined && t('moneyMissing', { price: this.money(counter, offer.missing) }),
+            offer.owned > 0 && t('inBag', { n: offer.owned }),
+          ].filter(Boolean);
+          const label = t(kind === 'buy' ? 'buyItem' : 'sellItem', { item: def.name });
+          const sum = price === 0 ? t('free') : `${kind === 'sell' ? '+' : ''}${this.money(counter, price)}`;
+          return this.itemRow(
+            def,
+            'bag-item',
+            notes.length > 0 && h('span', { class: 'offer-notes' }, notes.join(' · ')),
+            h(
+              'button',
+              {
+                class: 'action small offer-price',
+                'data-offer': `${kind}:${def.id}`,
+                'aria-label': `${label}, ${sum}`,
+                title: label,
+                disabled: !offer.enabled,
+                onclick: () => this.trade(kind, def.id),
+              },
+              sum,
+            ),
+          );
+        }),
+      );
+    return h(
+      'section',
+      { class: 'shop' },
+      h('div', { class: 'shop-head' }, h('h3', null, t(goods.length > 0 ? 'forSale' : 'youCanSell')), h('strong', { class: 'shop-money', title: counter.name }, this.money(counter, shop.money))),
+      goods.length > 0 && list(goods, 'buy'),
+      goods.length > 0 && wants.length > 0 && h('h4', null, t('youCanSell')),
+      wants.length > 0 && list(wants, 'sell'),
+    );
+  }
+
+  private trade(kind: 'buy' | 'sell', id: ItemId): void {
+    this.run(() => (kind === 'buy' ? this.game.buy(id) : this.game.sell(id)));
+    // The page was drawn anew; somebody using the keyboard goes on where they were.
+    this.root.querySelector<HTMLElement>(`[data-offer="${CSS.escape(`${kind}:${id}`)}"]`)?.focus({ preventScroll: true });
   }
 
   private combat(view: GameView, combat: CombatView): HTMLElement {
@@ -828,33 +898,43 @@ export class PlayerApp {
     if (hud) this.root.style.setProperty('--hud-height', `${hud.offsetHeight}px`);
   }
 
+  /** One item in the bag or in a shop: picture, name with bonuses, description, and what is given on top. */
+  private itemRow(def: ItemDef, className: string, note: HTMLElement | false, button: HTMLElement | false, count = 1): HTMLElement {
+    const image = this.pkg.assetUrl(def.image);
+    const bonus = (['attack', 'defense'] as const)
+      .filter((stat) => def.bonus?.[stat])
+      .map((stat) => `${stat === 'attack' ? '⚔️' : '🛡️'} ${def.bonus![stat]! > 0 ? '+' : '−'}${Math.abs(def.bonus![stat]!)}`)
+      .join('  ');
+    return h(
+      'li',
+      { class: className },
+      image && h('img', { src: image, alt: '' }),
+      h(
+        'div',
+        { class: 'bag-item-text' },
+        h('strong', null, def.name, count > 1 && ` ×${count}`, bonus && h('span', { class: 'bonus' }, bonus)),
+        def.description && h('span', { class: 'muted' }, def.description),
+        note,
+      ),
+      button,
+    );
+  }
+
   private bagItems(view: GameView, use: (id: ItemId) => void, added: ReadonlySet<ItemId> = new Set()): HTMLElement {
     const { t } = this;
     if (view.items.length === 0) return h('p', { class: 'muted' }, t('bagEmpty'));
     return h(
       'ul',
       { class: 'bag-items' },
-      view.items.map((item) => {
-        const image = this.pkg.assetUrl(item.def.image);
-        const bonus = [
-          item.def.bonus?.attack ? `⚔️ +${item.def.bonus.attack}` : '',
-          item.def.bonus?.defense ? `🛡️ +${item.def.bonus.defense}` : '',
-        ]
-          .filter(Boolean)
-          .join('  ');
-        return h(
-          'li',
-          { class: added.has(item.def.id) ? 'bag-item added' : 'bag-item' },
-          image && h('img', { src: image, alt: '' }),
-          h(
-            'div',
-            { class: 'bag-item-text' },
-            h('strong', null, item.def.name, item.count > 1 && ` ×${item.count}`, bonus && h('span', { class: 'bonus' }, bonus)),
-            item.def.description && h('span', { class: 'muted' }, item.def.description),
-          ),
+      view.items.map((item) =>
+        this.itemRow(
+          item.def,
+          added.has(item.def.id) ? 'bag-item added' : 'bag-item',
+          false,
           item.usable && h('button', { class: 'action small', onclick: () => use(item.def.id) }, t('use')),
-        );
-      }),
+          item.count,
+        ),
+      ),
     );
   }
 

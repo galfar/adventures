@@ -115,6 +115,8 @@ export interface Page {
   onEveryVisit?: Effect[];
   /** A fight that must be resolved before the actions become available. */
   combat?: Combat;
+  /** Things to buy and sell here, shown above the actions (after the fight, if there is one). */
+  shop?: Shop;
   actions: Action[];
   /** Marks the page as an ending of the story. */
   ending?: 'victory' | 'defeat' | 'neutral';
@@ -150,6 +152,23 @@ export interface Combat {
   onLose?: Outcome;
   /** If set, the hero may run away between rounds. */
   flee?: { target: PageId; effects?: Effect[] };
+}
+
+export interface Shop {
+  /** The counter used as money. */
+  counter: CounterId;
+  /** What the hero can buy. */
+  goods: ShopOffer[];
+  /** What the hero can sell. Shown to the player only while the hero carries it. */
+  wants?: ShopOffer[];
+}
+
+/** An item is in each list at most once; when it is there twice, the first one counts. */
+export interface ShopOffer {
+  item: ItemId;
+  price: number;
+  /** How many pieces the shop has in the whole game. Missing: it never runs out. Only for `goods`. */
+  stock?: number;
 }
 
 export interface Enemy {
