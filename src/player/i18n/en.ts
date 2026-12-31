@@ -66,6 +66,7 @@ export const en = {
   // Shop
   forSale: 'For sale',
   youCanSell: 'You can sell',
+  youHave: 'You have {price}',
   buyItem: 'Buy: {item}',
   sellItem: 'Sell: {item}',
   free: 'free',

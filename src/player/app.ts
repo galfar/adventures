@@ -690,7 +690,7 @@ export class PlayerApp {
     return h(
       'section',
       { class: 'shop' },
-      h('div', { class: 'shop-head' }, h('h3', null, t(goods.length > 0 ? 'forSale' : 'youCanSell')), h('strong', { class: 'shop-money', title: counter.name }, this.money(counter, shop.money))),
+      h('div', { class: 'shop-head' }, h('h3', null, t(goods.length > 0 ? 'forSale' : 'youCanSell')), h('span', { class: 'shop-money', title: counter.name }, t('youHave', { price: this.money(counter, shop.money) }))),
       goods.length > 0 && list(goods, 'buy'),
       goods.length > 0 && wants.length > 0 && h('h4', null, t('youCanSell')),
       wants.length > 0 && list(wants, 'sell'),

@@ -62,6 +62,7 @@ export const cs: Messages = {
   // Shop
   forSale: 'Na prodej',
   youCanSell: 'Můžeš prodat',
+  youHave: 'Máš {price}',
   buyItem: 'Koupit: {item}',
   sellItem: 'Prodat: {item}',
   free: 'zdarma',
