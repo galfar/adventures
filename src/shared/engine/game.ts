@@ -16,7 +16,8 @@ import type {
   StatName,
   Story,
 } from '../format/types.ts';
-import { buildIndex, effectiveStat, fillValues, test, valueOf, type StoryIndex } from './conditions.ts';
+import { buildIndex, effectiveStat, fillValues, heroName, test, valueOf, type StoryIndex } from './conditions.ts';
+import { cleanName } from '../format/placeholders.ts';
 import type { TestKit } from './needs.ts';
 import { DIE_SIDES, nextRandom, strike } from './rules.ts';
 import {
@@ -37,6 +38,8 @@ export interface SetupChoice {
   profession?: ProfessionId;
   /** Items picked from the kit's "choose X of these" list. */
   items?: ItemId[];
+  /** Used only when the story asks for the hero's name. */
+  name?: string;
 }
 
 /** Everything the player needs to draw the current moment of the game. */
@@ -103,6 +106,8 @@ export interface OfferView {
 }
 
 export interface HeroView {
+  /** Only in stories that ask for it. */
+  name?: string;
   profession?: Profession;
   hp: number;
   maxHp: number;
@@ -161,6 +166,7 @@ export class Game {
       notices: [],
       log: [],
     };
+    if (story.heroName) this.state.heroName = cleanName(choice.name ?? '') || cleanName(story.heroName.default);
     for (const grant of kit.items ?? []) this.changeItem(grant.item, grant.count ?? 1, true);
     if (kit.choose) {
       const picked = (choice.items ?? []).filter((id) => kit.choose!.from.includes(id));
@@ -449,6 +455,7 @@ export class Game {
           : undefined,
       shop,
       hero: {
+        name: heroName(this.story, state),
         profession: state.profession ? index.professions.get(state.profession) : undefined,
         hp: state.stats.hp,
         maxHp: state.stats.maxHp,

@@ -1,6 +1,6 @@
 import type { EditorDoc } from '../shared/db.ts';
 import { h, openDialog } from '../shared/dom.ts';
-import { findValue, sameName } from '../shared/format/placeholders.ts';
+import { findValue, NAME_LENGTH, sameName } from '../shared/format/placeholders.ts';
 import type { CounterDef, ItemDef, Profession, StartingKit } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
 import { openUses } from './findDialog.ts';
@@ -398,6 +398,25 @@ export function openHero(ctx: EditorContext, focus?: string): void {
 
     return [
       h('h2', null, `🧙 ${t('heroTitle')}`),
+      h(
+        'div',
+        { class: 'card' },
+        checkbox(t('askName'), story.heroName !== undefined, (on) => {
+          ctx.change((doc) => {
+            if (on) doc.story.heroName = { default: '' };
+            else delete doc.story.heroName;
+          });
+          redraw();
+        }),
+        story.heroName && h('p', { class: 'field-note' }, t('askNameHelp', { example: `{${t('nameWord')}}` })),
+        story.heroName &&
+          field(
+            t('nameDefault'),
+            textInput(story.heroName.default, { placeholder: t('nameDefaultPlaceholder'), maxlength: String(NAME_LENGTH), 'data-key': 'hero-name' }, (value) =>
+              ctx.change((doc) => void (doc.story.heroName = { default: value }), { merge: 'hero-name', quiet: true }),
+            ),
+          ),
+      ),
       h('p', { class: 'field-note' }, t('professionsHelp')),
       // With professions the plain hero is not used by the player, so it is not shown.
       story.professions.length === 0 &&

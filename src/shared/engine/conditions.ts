@@ -9,7 +9,7 @@ import type {
   Story,
   Value,
 } from '../format/types.ts';
-import { findValue, replacePlaceholders } from '../format/placeholders.ts';
+import { cleanName, findValue, isHeroName, replacePlaceholders } from '../format/placeholders.ts';
 import type { GameState } from './state.ts';
 
 /** Quick lookups by id, built once per story. */
@@ -51,11 +51,18 @@ export function valueOf(value: Value, state: GameState, index: StoryIndex): numb
   return 0;
 }
 
-/** Story text with the present numbers in it: "{Gold} coins" becomes "8 coins". */
+/** What the hero is called; undefined in a story that does not ask for a name. */
+export function heroName(story: Story, state: GameState): string | undefined {
+  // A game saved before the author started asking has no name yet.
+  return story.heroName && (state.heroName || cleanName(story.heroName.default) || '?');
+}
+
+/** Story text with the present numbers and the hero's name in it: "{Gold} coins" becomes "8 coins". */
 export function fillValues(text: string, story: Story, state: GameState, index: StoryIndex): string {
   return replacePlaceholders(text, (name) => {
     const value = findValue(story, name);
-    return value === undefined ? undefined : valueOf(value, state, index);
+    if (value !== undefined) return valueOf(value, state, index);
+    return isHeroName(story, name) ? heroName(story, state) : undefined;
   });
 }
 

@@ -1,6 +1,6 @@
 import type { EditorDoc } from '../shared/db.ts';
 import { h } from '../shared/dom.ts';
-import { findValue } from '../shared/format/placeholders.ts';
+import { findValue, isHeroName } from '../shared/format/placeholders.ts';
 import type { Action, ConditionalText, Page, PageId, ShopOffer, Value } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
 import { addAction, addPage, addShop, deletePage, duplicateAction, duplicatePage, findPage, moveAction, spotNear } from './ops.ts';
@@ -115,12 +115,13 @@ export function field(label: string, ...controls: Child[]): HTMLElement {
 
 /**
  * A list that types `{Gold}` into the text where the cursor was. Only in stories with
- * counters or items, so that beginners do not meet it before they can use it.
+ * counters, items or a named hero, so that beginners do not meet it before they can use it.
  */
 function valuePicker(ctx: EditorContext, area: HTMLTextAreaElement): HTMLElement | false {
   const { t, story } = ctx;
-  if (story.counters.length === 0 && story.items.length === 0) return false;
+  if (story.counters.length === 0 && story.items.length === 0 && !story.heroName) return false;
   const options: { value: string; label: string }[] = [];
+  if (story.heroName && isHeroName(story, t('nameWord'))) options.push({ value: t('nameWord'), label: `🧙 ${t('heroName')}` });
   /** Offers a name only if it would show this very thing (two things may share a name). */
   const offer = (name: string, label: string, meant: Value) => {
     if (!/[{}]/.test(name) && JSON.stringify(findValue(story, name)) === JSON.stringify(meant)) options.push({ value: name.trim(), label });
@@ -128,7 +129,8 @@ function valuePicker(ctx: EditorContext, area: HTMLTextAreaElement): HTMLElement
   for (const counter of story.counters) offer(counter.name, `${counter.icon ?? ''} ${counter.name}`.trim(), { counter: counter.id });
   for (const item of story.items) offer(item.name, t('bCountOf', { name: item.name }), { itemCount: item.id });
   for (const stat of ['hp', 'maxHp', 'attack', 'defense'] as const) offer(t(stat), t(stat), { stat });
-  const picker = select([{ value: '', label: `＋ ${t('insertValue')}` }, ...options], '', '', (name) => {
+  const title = t(story.heroName ? 'insertValueOrName' : 'insertValue');
+  const picker = select([{ value: '', label: `＋ ${title}` }, ...options], '', '', (name) => {
     picker.value = '';
     if (!name) return;
     area.setRangeText(`{${name}}`, area.selectionStart, area.selectionEnd, 'end');
@@ -137,7 +139,7 @@ function valuePicker(ctx: EditorContext, area: HTMLTextAreaElement): HTMLElement
     area.focus();
   });
   picker.classList.add('value-picker');
-  picker.setAttribute('aria-label', t('insertValue'));
+  picker.setAttribute('aria-label', title);
   return picker;
 }
 

@@ -46,7 +46,7 @@ behaves the same in both.
 index.html                      entry page of the player site
 src/shared/format/types.ts      the story format (the "spec", with comments)
 src/shared/format/validate.ts   normalizeStory(), validateStory()
-src/shared/format/placeholders.ts  numbers in texts: "{Gold}"
+src/shared/format/placeholders.ts  numbers and the hero's name in texts: "{Gold}"
 src/shared/engine/game.ts       Game class: commands and view
 src/shared/engine/conditions.ts condition evaluation, item bonuses
 src/shared/engine/rules.ts      fight formula, seeded random numbers
@@ -93,7 +93,7 @@ The full definition with comments is [src/shared/format/types.ts](../src/shared/
 Summary:
 
 - **Story**: `id`, `title`, `author`, `description`, `language`, `theme`, `cover`, `startPage`,
-  `hero`, `professions[]`, `items[]`, `counters[]`, `pages[]`, and `checkpoints` (`false`
+  `hero`, `professions[]`, `items[]`, `counters[]`, `pages[]`, `heroName`, and `checkpoints` (`false`
   turns off going back after death).
 - **Page**: `text` and `actions[]` are all a simple page needs. Optional: `title`, `image`,
   `extraTexts[]` (text shown under a condition), `onFirstVisit` / `onEveryVisit` effects,
@@ -152,8 +152,23 @@ attack or defense (with item bonuses, in English or Czech). Rules in `placeholde
 - The engine fills numbers in `view()`, so page texts are always up to date. Messages and picked
   choices keep the number of their moment in the page's log.
 - In the editor, "Show a number in the text" under a text field types it for the author; it is
-  there once the story has a counter or an item. When a counter or an item is renamed, the texts
+  there once the story has a counter, an item or a named hero. When a counter or an item is renamed, the texts
   that show it are changed too (`renameInTexts`), as soon as the cursor leaves the name field.
+
+### The hero's name
+
+With `heroName` in the story ("The player names the hero" in 🧙), the hero screen asks "What is your
+name?", and `{Name}` (or `{Jméno}`; both work in every story) shows the answer everywhere `{Gold}`
+would work. `heroName.default` is the name of a hero whose player typed nothing; without it the
+name is "Hero".
+
+- The name is in `state.heroName`, so it is saved with the game. It has at most 30 characters, without
+  line breaks, stars and braces (`cleanName`), and like all story text it is never read as HTML.
+- A counter or an item called "Name" goes first. A text with `{Name}` in a story that does not ask
+  becomes a hint (`nameNotAsked`).
+- The fight and the bag show the name too.
+- Names are not declined, which matters in Czech; the editor says so next to the setting.
+- There is no condition about the name.
 
 ### Packaging
 
@@ -269,8 +284,8 @@ allows cross-origin requests (CORS).
 
 - **Title page**: cover, title, author, description; "Continue" when a saved game exists, and
   "New adventure" (which asks before discarding a saved game).
-- **Hero creation**: pick a profession, pick the starting items. Skipped when the story has
-  neither.
+- **Hero creation**: type the hero's name, pick a profession, pick the starting items. Skipped when
+  the story asks for none of these, and when only the name is left and one page is being play-tested.
 - **Game**: status bar (hit points, attack, defense, visible counters, bag), the picture, the
   text, the shop, the page's log (what happened here, with "➤" lines for the picked choices), then either the fight, the choices, or "Continue ➜" after a result. Endings and death show a closing block
   with "Play again"; after death also "Back to the last choice".

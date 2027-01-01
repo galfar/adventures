@@ -1,7 +1,8 @@
-import { Game, type CombatView, type GameView, type OfferView, type ShopView } from '../shared/engine/game.ts';
+import { Game, type CombatView, type GameView, type OfferView, type SetupChoice, type ShopView } from '../shared/engine/game.ts';
 import { pageNeeds, type TestKit } from '../shared/engine/needs.ts';
 import type { Notice, StrikeLog } from '../shared/engine/state.ts';
 import type { CounterDef, CounterId, Effect, ItemDef, ItemId, NamedValue, PageId, ProfessionId, StartingKit, StatName, Story } from '../shared/format/types.ts';
+import { NAME_LENGTH } from '../shared/format/placeholders.ts';
 import { confirmDialog, h, openDialog, renderText } from '../shared/dom.ts';
 import { newItems, panelFits, readBag, writeBag } from './bag.ts';
 import { translator, type Translate } from './i18n/index.ts';
@@ -57,6 +58,8 @@ export class PlayerApp {
   private shownPage: string | undefined;
   /** The ending reached for the first time just now, remembered because a page is drawn repeatedly. */
   private newEnding: PageId | undefined;
+  /** What was typed as the hero's name, kept for the next game too. */
+  private typedName: string | undefined;
   /** Only when play-testing from a page that asks about something. */
   private testDraft: TestDraft | undefined;
 
@@ -136,8 +139,14 @@ export class PlayerApp {
     profession = chosen?.id;
     const toPick = Math.min(kit.choose?.count ?? 0, kit.choose?.from.length ?? 0);
 
-    if (!hasProfessions && toPick === 0 && !this.testDraft) {
-      this.startGame({});
+    const usualName = story.heroName?.default.trim() || t('hero');
+    // After a reload too, the next game starts with the name from the last one.
+    this.typedName ??= this.game.state?.heroName;
+    // Testing one page over and over, a screen only for the name would be in the way.
+    const askName = story.heroName !== undefined && this.options.testPage === undefined;
+
+    if (!hasProfessions && toPick === 0 && !this.testDraft && !askName) {
+      this.startGame({ name: usualName });
       return;
     }
     const itemName = (id: ItemId) => this.game.index.items.get(id)?.name ?? id;
@@ -158,11 +167,14 @@ export class PlayerApp {
       this.showSetup(profession, next.slice(-toPick), true);
     };
 
+    const begin = () => this.startGame({ profession, items: picked, name: this.typedName?.trim() || usualName });
+
     this.draw(
       null,
       h(
         'article',
         { class: 'page setup-page' },
+        story.heroName && this.nameField(usualName, !hasProfessions && toPick === 0 && !this.testDraft ? begin : undefined),
         h('h2', null, hasProfessions ? t('chooseProfession') : t('yourHero')),
         hasProfessions
           ? h(
@@ -208,7 +220,7 @@ export class PlayerApp {
             {
               class: 'action primary',
               disabled: picked.length < toPick,
-              onclick: () => this.startGame({ profession, items: picked }),
+              onclick: begin,
             },
             t('begin'),
           ),
@@ -218,7 +230,28 @@ export class PlayerApp {
     );
   }
 
-  private startGame(choice: { profession?: ProfessionId; items?: ItemId[] }): void {
+  /** "What is your name?" Typed text is kept, because the screen is drawn again with every tap on a card. */
+  private nameField(usual: string, begin: (() => void) | undefined): HTMLElement {
+    const { t } = this;
+    const input = h('input', {
+      type: 'text',
+      maxlength: NAME_LENGTH,
+      placeholder: usual,
+      autocomplete: 'off',
+      oninput: () => (this.typedName = input.value),
+    });
+    input.addEventListener('keydown', (event) => {
+      // While composing, Enter only confirms an accented letter.
+      if (event.key !== 'Enter' || event.isComposing) return;
+      // With more to choose further down, Enter only puts the phone's keyboard away.
+      if (begin) begin();
+      else input.blur();
+    });
+    input.value = this.typedName ?? '';
+    return h('label', { class: 'name-field' }, h('h2', null, t('yourName')), input);
+  }
+
+  private startGame(choice: SetupChoice): void {
     this.game.start(choice, undefined, this.testDraft && this.testKit(this.testDraft));
     this.shownPage = undefined;
     this.afterCommand();
@@ -725,7 +758,7 @@ export class PlayerApp {
         h(
           'div',
           { class: 'fighter' },
-          h('strong', null, view.hero.profession?.name ?? t('you')),
+          h('strong', null, view.hero.name ?? view.hero.profession?.name ?? t('you')),
           this.bar(view.hero.hp, view.hero.maxHp, 'hp'),
           h('span', null, `❤️ ${view.hero.hp}/${view.hero.maxHp}`),
           h('span', { class: 'fighter-stats' }, `⚔️ ${view.hero.attack}  🛡️ ${view.hero.defense}`),
@@ -857,7 +890,7 @@ export class PlayerApp {
               h(
                 'div',
                 { class: 'stat-row' },
-                view.hero.profession && h('strong', null, view.hero.profession.name),
+                this.heroLabel(view),
                 view.counters.filter((c) => !c.def.show).map((c) => this.stat(c.def.icon ?? '', c.def.name, c.value)),
               ),
               this.bagItems(view, (id) => this.run(() => this.game.useItem(id)), added),
@@ -920,6 +953,12 @@ export class PlayerApp {
     );
   }
 
+  /** "Robin, Knight", or whichever of the two the story has. */
+  private heroLabel({ hero }: GameView): HTMLElement | false {
+    const label = [hero.name, hero.profession?.name].filter(Boolean).join(', ');
+    return label !== '' && h('strong', { class: 'hero-label' }, label);
+  }
+
   private bagItems(view: GameView, use: (id: ItemId) => void, added: ReadonlySet<ItemId> = new Set()): HTMLElement {
     const { t } = this;
     if (view.items.length === 0) return h('p', { class: 'muted' }, t('bagEmpty'));
@@ -958,7 +997,7 @@ export class PlayerApp {
         h(
           'div',
           { class: 'stat-row' },
-          view.hero.profession && h('strong', null, view.hero.profession.name),
+          this.heroLabel(view),
           this.stat('❤️', t('hp'), view.hero.hp),
           this.stat('⚔️', t('attack'), view.hero.attack),
           this.stat('🛡️', t('defense'), view.hero.defense),

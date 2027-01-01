@@ -16,6 +16,9 @@ export const en = {
   newGame: 'New adventure',
   newGameConfirm: 'Start a new adventure? Your saved progress will be lost.',
   otherAdventures: 'Other adventures',
+  yourName: 'What is your name?',
+  /** The hero's name when neither the player nor the author gave one. */
+  hero: 'Hero',
   chooseProfession: 'Who are you?',
   yourHero: 'Your hero',
   chooseItems: 'What will you take with you? Pick {count}.',

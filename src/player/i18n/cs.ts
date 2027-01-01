@@ -15,6 +15,8 @@ export const cs: Messages = {
   newGame: 'Nová hra',
   newGameConfirm: 'Začít novou hru? O uložený postup přijdeš.',
   otherAdventures: 'Další dobrodružství',
+  yourName: 'Jak se jmenuješ?',
+  hero: 'Hrdina',
   chooseProfession: 'Kdo jsi?',
   yourHero: 'Tvůj hrdina',
   chooseItems: 'Co si vezmeš na cestu? Počet věcí k výběru: {count}.',

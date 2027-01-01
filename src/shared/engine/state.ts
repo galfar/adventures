@@ -10,6 +10,8 @@ export interface GameState {
   version: number;
   storyId: string;
   profession?: ProfessionId;
+  /** Only in stories that ask for it. */
+  heroName?: string;
   /** Base values, without item bonuses. */
   stats: Record<StatName, number>;
   /** How many pieces of each item the hero carries. */

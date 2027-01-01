@@ -45,6 +45,11 @@ export interface Story {
   professions: Profession[];
   items: ItemDef[];
   counters: CounterDef[];
+  /**
+   * The player names the hero at the start, and `{Name}` in a text shows it. `default` is the
+   * name of a hero whose player typed nothing. Missing: nobody asks.
+   */
+  heroName?: { default: string };
   /** After death the player may go back to the last choice. Default true; false makes a harder game. */
   checkpoints?: boolean;
   pages: Page[];

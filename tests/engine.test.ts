@@ -917,3 +917,64 @@ test('shops: buying can open the only way on; the money may have its own minimum
   const needs = pageNeeds(miniStory([{ ...page, shop: { counter: 'gold', goods: [{ item: 'key', price: 7 }], wants: [{ item: 'potion', price: 1 }] } }]), 'a');
   assert.deepEqual([needs.counters.get('gold'), needs.items.get('potion')], [7, 1]);
 });
+
+test('the hero has the name the player typed, in texts, choices, messages and the log', () => {
+  const story = normalizeStory({
+    id: 'named',
+    heroName: { default: 'Robin' },
+    items: [],
+    counters: [],
+    startPage: 'a',
+    pages: [
+      {
+        id: 'a',
+        text: '{Name}: "I am here." {jméno}, {HERO NAME} {Nobody}',
+        actions: [{ id: 'hi', label: 'Say "{name}"', effects: [{ type: 'message', text: 'Hello, {Name}!' }] }],
+      },
+    ],
+  });
+  const game = new Game(story);
+  game.start({ name: '  Lady   *Eve* {Gold}\n' });
+  assert.equal(game.view().hero.name, 'Lady Eve Gold', 'nothing that would change the look of a text');
+  assert.deepEqual(game.view().texts, ['Lady Eve Gold: "I am here." Lady Eve Gold, Lady Eve Gold {Nobody}']);
+  game.act('hi');
+  const entry = game.view().log.at(-1)!;
+  assert.equal(entry.choice, 'Say "Lady Eve Gold"');
+  assert.deepEqual(entry.notices, [{ kind: 'message', text: 'Hello, Lady Eve Gold!' }]);
+
+  const saved = JSON.parse(JSON.stringify(game.state)) as GameState;
+  const later = new Game(story);
+  assert.ok(later.restore(saved));
+  assert.equal(later.view().hero.name, 'Lady Eve Gold');
+
+  game.start({ name: '   ' });
+  assert.equal(game.view().hero.name, 'Robin', 'nothing typed');
+  game.start({ name: '🐉'.repeat(50) });
+  assert.equal([...game.view().hero.name!].length, 30, 'emoji are not cut in half');
+});
+
+test('a story that does not ask for a name has none; an old save gets the usual one', () => {
+  const raw = { id: 'plain', items: [], counters: [], startPage: 'a', pages: [{ id: 'a', text: 'Hi, {Name}', actions: [] }] };
+  const game = new Game(normalizeStory(structuredClone(raw)));
+  game.start({ name: 'Eve' });
+  assert.equal(game.view().hero.name, undefined);
+  assert.equal(game.state.heroName, undefined);
+  assert.deepEqual(game.view().texts, ['Hi, {Name}']);
+
+  const asking = new Game(normalizeStory({ ...structuredClone(raw), heroName: { default: 'Robin' } }));
+  assert.ok(asking.restore(JSON.parse(JSON.stringify(game.state)) as GameState));
+  assert.deepEqual(asking.view().texts, ['Hi, Robin']);
+});
+
+test('a hint when a text shows the name and nobody asks for it; a counter called Name goes first', () => {
+  const raw = { id: 'hints', items: [], counters: [], startPage: 'a', pages: [{ id: 'a', text: 'Hi, {Name}', ending: 'victory', actions: [] }] };
+  const codes = (extra: object) => validateStory(normalizeStory({ ...structuredClone(raw), ...extra })).map((p) => p.code);
+  assert.deepEqual(codes({}), ['nameNotAsked']);
+  assert.deepEqual(codes({ heroName: { default: '' } }), []);
+  // Written by hand and broken: still a story that asks.
+  assert.deepEqual(normalizeStory({ ...structuredClone(raw), heroName: true }).heroName, { default: '' });
+
+  const named = new Game(normalizeStory({ ...structuredClone(raw), heroName: { default: 'Robin' }, counters: [{ id: 'n', name: 'name', start: 7 }] }));
+  named.start();
+  assert.deepEqual(named.view().texts, ['Hi, 7']);
+});

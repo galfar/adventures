@@ -1,7 +1,7 @@
 import type { StatName, Story, Value } from './types.ts';
 
 /**
- * Numbers inside story texts: "You have {Gold} coins". Between the braces is a name as the
+ * Numbers and the hero's name inside story texts: "You have {Gold} coins, {Name}". Between the braces is a name as the
  * author sees it, because authors never see ids. Capital letters and spaces around the name
  * do not matter. A name that means nothing stays in the text as it was written.
  */
@@ -22,6 +22,9 @@ const STAT_NAMES: Record<string, StatName> = {
   obrana: 'defense',
 };
 
+/** The words for the hero's name, in both languages as well. */
+const NAME_WORDS = new Set(['name', "hero's name", 'hero name', 'jméno', 'jméno hrdiny']);
+
 // `normalize`: the same Czech letter can be stored in two ways, depending on the keyboard.
 const simplify = (name: string) => name.normalize('NFC').trim().toLowerCase();
 
@@ -34,6 +37,20 @@ export function findValue(story: Pick<Story, 'counters' | 'items'>, name: string
   const item = story.items.find((i) => simplify(i.name) === wanted);
   if (item) return { itemCount: item.id };
   return Object.hasOwn(STAT_NAMES, wanted) ? { stat: STAT_NAMES[wanted]! } : undefined;
+}
+
+/** Whether these words between braces mean the hero's name. A counter or an item called the same goes first. */
+export function isHeroName(story: Pick<Story, 'counters' | 'items'>, name: string): boolean {
+  return NAME_WORDS.has(simplify(name)) && findValue(story, name) === undefined;
+}
+
+/** The longest name of a hero, so that it fits in the texts and next to the numbers. */
+export const NAME_LENGTH = 30;
+
+/** A typed name without what would change the look of a text: line breaks, stars, braces. */
+export function cleanName(typed: string): string {
+  const plain = typed.replace(/[*{}]/g, '').replace(/\s+/g, ' ').trim();
+  return [...plain].slice(0, NAME_LENGTH).join('').trim();
 }
 
 /** Replaces every `{name}` for which `replace` returns something; the others stay. */

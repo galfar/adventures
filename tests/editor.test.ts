@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addAction, addCounter, addItem, addPage, deletePage, ensurePositions, moveAction, newStory, pageLabel, pageLinks, restorePage } from '../src/editor/ops.ts';
+import { cs } from '../src/editor/i18n/cs.ts';
+import { en } from '../src/editor/i18n/en.ts';
+import { isHeroName } from '../src/shared/format/placeholders.ts';
 import { Store } from '../src/editor/store.ts';
 import type { EditorDoc } from '../src/shared/db.ts';
 import { validateStory } from '../src/shared/format/validate.ts';
@@ -442,4 +445,10 @@ test('robots buy the key that opens the only way on', async () => {
   doc.story.pages.push({ id: 'end', text: '', actions: [], ending: 'victory' });
   const report = await robotReport(doc.story);
   assert.deepEqual([report.stuck, report.endings[0]!.count], [[], report.games]);
+});
+
+test('the word the editor types for the hero\'s name works in every story', () => {
+  const { story } = newDoc();
+  for (const texts of [en, cs]) assert.ok(isHeroName(story, texts.nameWord), texts.nameWord);
+  assert.notEqual(en.nameWord, cs.nameWord);
 });

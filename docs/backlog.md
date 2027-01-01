@@ -30,7 +30,7 @@ describe it there and mark it here as done.
 Each of these extends the story format, which must stay backward compatible.
 
 - **Values in text** (done): write `You have {Gold} coins` and the player sees the number.
-- **Hero's name**: the player types it at the start, and the story can use it.
+- **Hero's name** (done): the player types it at the start, and the story can use it.
 - **Dice checks** (done): "Roll a die + attack, you need 8", with a visible roll. Feels more like a
   gamebook than the hidden "chance" block.
 - **Shops** (done): a simple form for item, price and counter, instead of building each purchase

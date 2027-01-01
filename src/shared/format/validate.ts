@@ -1,4 +1,4 @@
-import { findValue, placeholderNames } from './placeholders.ts';
+import { findValue, isHeroName, placeholderNames } from './placeholders.ts';
 import type { Condition, Effect, ItemId, Outcome, Page, PageId, ShopOffer, StartingKit, Story, Value } from './types.ts';
 import { FORMAT_VERSION } from './types.ts';
 
@@ -18,6 +18,7 @@ export interface Problem {
     | 'unknownProfession'
     | 'unknownAction'
     | 'unknownValue'
+    | 'nameNotAsked'
     | 'chooseTooMany'
     | 'emptyLabel'
     | 'unreachablePage'
@@ -25,7 +26,7 @@ export interface Problem {
   pageId?: PageId;
   /** Set when the problem is in what an item does when used. */
   itemId?: ItemId;
-  /** The id that is duplicated or not found; for `unknownValue` the text with its braces. */
+  /** The id that is duplicated or not found; for `unknownValue` and `nameNotAsked` the text with its braces. */
   ref?: string;
 }
 
@@ -71,6 +72,10 @@ export function normalizeStory(raw: unknown): Story {
   const heroStats = { hp: 20, attack: 2, defense: 2 };
   story.hero ??= { stats: heroStats };
   story.hero.stats = repairStats(story.hero.stats, heroStats);
+  if (story.heroName !== undefined) {
+    const usual: unknown = story.heroName?.default;
+    story.heroName = { default: typeof usual === 'string' ? usual : '' };
+  }
   story.professions = objects(story.professions);
   for (const profession of story.professions) {
     profession.name ??= '';
@@ -218,7 +223,10 @@ export function validateStory(story: Story): Problem[] {
     const all = [...texts, ...effects.map((effect) => (effect.type === 'message' ? effect.text : undefined))];
     const names = all.flatMap((text) => (typeof text === 'string' ? placeholderNames(text) : []));
     for (const name of new Set(names)) {
-      if (!findValue(story, name)) problems.push({ level: 'warning', code: 'unknownValue', ref: `{${name}}`, ...place });
+      if (findValue(story, name)) continue;
+      const isName = isHeroName(story, name);
+      if (isName && story.heroName) continue;
+      problems.push({ level: 'warning', code: isName ? 'nameNotAsked' : 'unknownValue', ref: `{${name}}`, ...place });
     }
   };
   const checkConditions = (conditions: Condition[], place: Place) => {
