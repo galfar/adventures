@@ -84,16 +84,19 @@ export function addPage(doc: EditorDoc, pos: { x: number; y: number }): Page {
   return page;
 }
 
+/** Whether a page put here would touch another one. */
+function isTaken(story: Story, x: number, y: number): boolean {
+  return story.pages.some((p) => p.pos && Math.abs(p.pos.x - x) < NODE_WIDTH + GRID && Math.abs(p.pos.y - y) < NODE_HEIGHT + GRID);
+}
+
 /** A free spot for a new page next to an existing one. */
 export function spotNear(story: Story, page: Page): { x: number; y: number } {
   const base = page.pos ?? { x: 0, y: 0 };
-  const taken = (x: number, y: number) =>
-    story.pages.some((p) => p.pos && Math.abs(p.pos.x - x) < NODE_WIDTH + GRID && Math.abs(p.pos.y - y) < NODE_HEIGHT + GRID);
   for (let ring = 0; ring < 30; ring++) {
     for (const dx of [240, 0, -240]) {
       const x = base.x + dx;
       const y = base.y + 140 * (ring + (dx === 240 ? 0 : 1));
-      if (!taken(x, y)) return { x, y };
+      if (!isTaken(story, x, y)) return { x, y };
     }
   }
   return { x: base.x + 240, y: base.y };
@@ -122,6 +125,8 @@ export function restorePage(doc: EditorDoc, trashIndex: number): Page | undefine
   const page = entry.page;
   const ids = doc.story.pages.map((p) => p.id);
   if (ids.includes(page.id)) page.id = newId('p', ids);
+  // The map may have changed since (tidied up, for example): do not land on another page.
+  if (page.pos && isTaken(doc.story, page.pos.x, page.pos.y)) page.pos = spotNear(doc.story, page);
   doc.story.pages.push(page);
   // It was the start page, and the author has not picked another one since.
   if (entry.startMovedTo !== undefined && doc.story.startPage === entry.startMovedTo) doc.story.startPage = page.id;

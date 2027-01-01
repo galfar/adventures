@@ -430,7 +430,7 @@ Nothing plays sound yet. The design leaves room for it without changing what exi
 | Built (steps 2 and 3) | Not built yet |
 |---|---|
 | Project list: new, open, copy, delete to a list it can be put back from, start from an example | "Save as a file": one HTML file or a ZIP; "open an adventure file" on the project list |
-| Map: pages and arrows, pan, zoom, drag pages, drag-to-connect, drag-to-create | "Tidy up" automatic layout of the map |
+| Map: pages and arrows, pan, zoom, drag pages, drag-to-connect, drag-to-create, tidy up | |
 | Page panel: name, text, picture, choices, fight, shop, ending, start page, extra texts | |
 | Blocks for the rules of a choice, arrival effects, fight outcomes, extra-text conditions and item use, with new items and counters created from a block's drop-down list | |
 | Lists of items, counters, and the hero with professions (top bar: 🎒 🔢 🧙) | |
@@ -471,11 +471,16 @@ The rest of this section describes the design; where the built part differs, it 
 
 - **Map** (centre): pages are boxes, choices are labelled arrows. Dragging from a page into
   empty space creates a new page and the choice leading to it in one move. Dragging onto another
-  page links them. Badges mark the start page, endings, fights, shops and hints. Pan, zoom, and an
+  page links them. Badges mark the start page, endings, fights, shops and hints. Pan, zoom, and a
   "tidy up" button. Built with SVG and pointer events so it works with mouse and touch.
   Arrows bend away from each other, and further out where needed so that each arrow's text
   is clear of every page box and of the texts already drawn (pages standing side by side get
   one arc above and one below).
+- **Tidy up** (🧹 on the map) gives every page a new place, as one step to undo. The start page
+  stays where it is and the story runs down from it: each page goes below the pages that lead to
+  it, apart from ways back. Pages in a row are ordered so that few arrows cross. Pages nobody
+  can get to yet stand above the page they lead to; loose pages come last. Stories made outside
+  the editor, without places for their pages, get their map the same way. In `tidy.ts`.
 - **Page panel** (right): text, picture, choices, and optional sections for fight, extra texts
   and "when the hero arrives" effects. A choice is a label and a target page chosen from a list.
   A small ◆ button on a choice opens its blocks.
@@ -677,6 +682,7 @@ src/editor/
   store.ts         change(), undo/redo history
   ops.ts           editing operations as plain functions (add page, delete page, ...)
   map.ts           the map: HTML boxes, SVG arrows, dragging, zoom
+  tidy.ts          "tidy up": calculates a place for every page (tested)
   panel.ts         the page panel and its form helpers
   dialogs.ts       story settings, hints, trash, older versions, play-test
   images.ts        resize and compress
@@ -716,8 +722,6 @@ Ways an author shares a finished adventure:
 All four planned steps are built. More ideas, with sizes and a suggested order, are in
 [backlog.md](backlog.md). Remaining polish, in rough order of value:
 
-- "new item…" directly from a block's drop-down list;
-- automatic tidy-up of the map;
 - sound and music (section 6).
 
 Known gaps in what is built:

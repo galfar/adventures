@@ -2,7 +2,8 @@ import { listAssets, saveAsset, saveProject, type ProjectRecord } from '../share
 import type { Story } from '../shared/format/types.ts';
 import { normalizeStory } from '../shared/format/validate.ts';
 import { readZip, writeZip } from '../shared/zip.ts';
-import { assetRefs, copyStory, ensurePositions, newId } from './ops.ts';
+import { assetRefs, copyStory, newId } from './ops.ts';
+import { ensureMap } from './tidy.ts';
 
 /**
  * Getting adventures out of the editor and back in.
@@ -114,7 +115,7 @@ export async function importZip(data: ArrayBuffer): Promise<string> {
   const folder = storyPath.slice(0, -'story.json'.length);
   const parsed = normalizeStory(JSON.parse(new TextDecoder().decode(files.get(storyPath))));
   const story = copyStory(parsed, parsed.title);
-  ensurePositions(story);
+  ensureMap(story);
 
   const now = Date.now();
   const record: ProjectRecord = { id: newId('project') + now.toString(36), doc: { story, trash: [] }, past: [], future: [], createdAt: now, updatedAt: now };

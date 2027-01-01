@@ -10,7 +10,8 @@ import { openFind } from './findDialog.ts';
 import type { Translate } from './i18n/index.ts';
 import { imageFrom, prepareImage } from './images.ts';
 import { MapView } from './map.ts';
-import { assetRefs, ensurePositions, findPage, newId, pageLabel } from './ops.ts';
+import { ensureMap } from './tidy.ts';
+import { assetRefs, findPage, newId, pageLabel } from './ops.ts';
 import { buildPanel, growToFit } from './panel.ts';
 import { Store, type ChangeOptions } from './store.ts';
 import { openCounters, openHero, openItems } from './tables.ts';
@@ -111,7 +112,7 @@ export class Workspace implements EditorContext {
       message(t('notFound'), '');
       return undefined;
     }
-    ensurePositions(record.doc.story);
+    ensureMap(record.doc.story);
     const assets = await listAssets(projectId);
     const snapshots = await listSnapshots(projectId);
     const workspace = new Workspace(root, record, lock, t, language);

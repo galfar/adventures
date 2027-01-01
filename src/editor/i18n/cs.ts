@@ -57,6 +57,7 @@ export const cs: Messages = {
   zoomIn: 'Přiblížit',
   zoomOut: 'Oddálit',
   fit: 'Ukázat vše',
+  tidyUp: 'Uklidit mapu (Zpět ji vrátí)',
   connectHandle: 'Přetáhni na jinou stránku pro propojení, nebo do prázdna pro novou stránku',
   startBadge: 'Tady příběh začíná',
   edgeWin: 'výhra',

@@ -59,6 +59,7 @@ export const en = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   fit: 'Show everything',
+  tidyUp: 'Tidy up the map (Undo puts it back)',
   connectHandle: 'Drag to another page to connect, or to empty space for a new page',
   startBadge: 'The story starts here',
   edgeWin: 'win',

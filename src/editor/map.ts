@@ -2,6 +2,7 @@ import { h } from '../shared/dom.ts';
 import type { Page, PageId } from '../shared/format/types.ts';
 import type { EditorContext } from './context.ts';
 import { addAction, addPage, deletePage, findPage, GRID, NODE_HEIGHT, NODE_WIDTH, pageLinks, type Link } from './ops.ts';
+import { tidyPages } from './tidy.ts';
 
 /**
  * The map: pages are boxes, choices are arrows.
@@ -95,6 +96,7 @@ export class MapView {
         tool('−', t('zoomOut'), () => this.zoomAt(this.centerOnScreen(), 1 / 1.25)),
         tool('+', t('zoomIn'), () => this.zoomAt(this.centerOnScreen(), 1.25)),
         tool('⤢', t('fit'), () => this.fit()),
+        tool('🧹', t('tidyUp'), () => this.tidy()),
       ),
     );
 
@@ -336,6 +338,14 @@ export class MapView {
     const k = clamp(Math.min((rect.width - 2 * margin) / width, (rect.height - 2 * margin) / height), MIN_ZOOM, 1);
     this.view = { k, x: (rect.width - width * k) / 2 - left * k, y: (rect.height - height * k) / 2 - top * k };
     this.applyView();
+  }
+
+  /** Gives every page a new, orderly place. One step to undo, and nothing at all when it is tidy already. */
+  private tidy(): void {
+    if (tidyPages(structuredClone(this.ctx.story))) this.ctx.change((doc) => void tidyPages(doc.story));
+    this.fit();
+    // A very long story does not fit even at the smallest zoom: show where it begins.
+    this.reveal(this.ctx.story.startPage);
   }
 
   /** Moves the view so the given page is visible. */

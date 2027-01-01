@@ -5,7 +5,8 @@ import { normalizeStory } from '../shared/format/validate.ts';
 import { isOverdue } from './backup.ts';
 import { importZip } from './export.ts';
 import { setEditorLanguage, type Translate } from './i18n/index.ts';
-import { assetRefs, copyStory, ensurePositions, newId, newStory } from './ops.ts';
+import { assetRefs, copyStory, newId, newStory } from './ops.ts';
+import { ensureMap } from './tidy.ts';
 
 /** The home screen: the list of the author's adventures. */
 
@@ -27,7 +28,7 @@ async function importSample(entry: SampleEntry): Promise<string> {
   const response = await fetch(new URL('story.json', base));
   if (!response.ok) throw new Error(String(response.status));
   const story = copyStory(normalizeStory(await response.json()), entry.title);
-  ensurePositions(story);
+  ensureMap(story);
   const record = newRecord(story);
   for (const ref of assetRefs(story)) {
     const picture = await fetch(new URL(ref, base));
